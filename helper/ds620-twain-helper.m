@@ -9,6 +9,7 @@
 #import <Foundation/Foundation.h>
 #import <CoreServices/CoreServices.h>
 #include <dlfcn.h>
+#import <objc/runtime.h>
 #include <unistd.h>
 #include <stdint.h>
 #include <pthread.h>
@@ -155,9 +156,33 @@ static int openSession(void){
   return 0;
 }
 /// Opens the session or fills `reply` with an error. Returns YES on success.
+/// The driver pops up its own progress windows from worker threads; AppKit traps that. Run every
+/// argument-less void method of its dialog controller on the main queue instead (async: main may be blocked in a TWAIN call).
+static void tameDriverDialogs(void){
+  static BOOL done; if (done) return; done = YES;
+  // ENDXFER asks "scan more pages?" in a window nobody can answer here; skip the question.
+  Class ds = NSClassFromString(@"DS620DS"); Method tb = ds ? class_getInstanceMethod(ds, NSSelectorFromString(@"toBeContinued")) : NULL;
+  if (tb) method_setImplementation(tb, imp_implementationWithBlock(^BOOL(id me) { return NO; }));
+  Class c = NSClassFromString(@"DialogBoxController"); if (!c) return;
+  unsigned n = 0; Method *ms = class_copyMethodList(c, &n);
+  for (unsigned i = 0; i < n; i++) {
+    const char *enc = method_getTypeEncoding(ms[i]);
+    if (!enc || strncmp(enc, "v16@0:8", 7) != 0) continue;
+    SEL sel = method_getName(ms[i]);
+    NSString *name = NSStringFromSelector(sel);   // memory management and teardown must stay synchronous
+    if ([@[@"dealloc", @"release", @"retain", @"autorelease", @".cxx_destruct"] containsObject:name]) continue;
+    IMP orig = method_getImplementation(ms[i]);
+    method_setImplementation(ms[i], imp_implementationWithBlock(^(id me) {
+      if ([NSThread isMainThread]) ((void(*)(id, SEL))orig)(me, sel);
+      else dispatch_async(dispatch_get_main_queue(), ^{ ((void(*)(id, SEL))orig)(me, sel); });
+    }));
+  }
+  free(ms);
+}
+
 static BOOL ensure(long id, NSDictionary **reply){
   int r = openSession();
-  if (r == 0) return YES;
+  if (r == 0) { tameDriverDialogs(); return YES; }
   *reply = r == 2 ? errReply(id, @"deviceNotFound", @"Brother DS-620 not found.")
                   : errReply(id, @"failed", @"TWAIN driver could not be opened.");
   return NO;
@@ -207,6 +232,7 @@ static NSDictionary *twainFailure(long id, const char *what){
   return errReply(id, @"failed", [NSString stringWithFormat:@"%s failed (cc=%s).", what, ccName(lastCC)]);
 }
 
+
 static NSDictionary *cmdScan(long id, NSDictionary *q){
   NSDictionary *e; if (!ensure(id, &e)) return e;
   int dpi = [q[@"dpi"] intValue]; if (dpi < 72) dpi = 72; if (dpi > 600) dpi = 600;
@@ -220,7 +246,7 @@ static NSDictionary *cmdScan(long id, NSDictionary *q){
   if (getCapCur(0x1003, &loaded) && (loaded & 0xFFFF) == 0) return errReply(id, @"noPaper", @"No paper in the feeder.");
 
   setCapOne(0x1002, 6, 1);                 // CAP_FEEDERENABLED
-  setCapOne(0x0001, 1, 0xFFFF);            // CAP_XFERCOUNT = -1 (all pages)
+  setCapOne(0x0001, 1, 1);                 // CAP_XFERCOUNT = 1: with -1 the driver's ENDXFER opens a "scan more?" window that blocks/crashes a headless helper
   setCapOne(0x0103, 4, 1);                 // ICAP_XFERMECH = file
   setCapOne(0x0101, 4, pix);               // ICAP_PIXELTYPE
   setCapFix(0x1118, dpi); setCapFix(0x1119, dpi);
@@ -239,8 +265,10 @@ static NSDictionary *cmdScan(long id, NSDictionary *q){
   while (CFAbsoluteTimeGetCurrent() < end && !ready) {
     @autoreleasepool { [[NSRunLoop currentRunLoop] runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.1]]; }
     TWEVENT ev = {NULL, 0}; DSC(DG_CONTROL, DAT_EVENT, MSG_PROCESSEVENT, &ev);
-    if (ev.Msg == MSG_XFERREADY) ready = YES;
-    else if (ev.Msg == MSG_CLOSEDSREQ) { fail = errReply(id, @"failed", @"Scanner closed the session."); break; }
+    if (ev.Msg == MSG_CLOSEDSREQ) { fail = errReply(id, @"failed", @"Scanner closed the session."); break; }
+    // The Brother driver never posts XFERREADY with the UI off; a successful IMGINFO means a page is waiting.
+    TWIMGINFO pi; memset(&pi, 0, sizeof pi);
+    ready = ev.Msg == MSG_XFERREADY || DSC(DG_IMAGE, DAT_IMGINFO, MSG_GET, &pi) == RC_SUCCESS;
   }
   if (!ready && !fail) {
     // Feeder may have been emptied while we waited.
@@ -259,10 +287,15 @@ static NSDictionary *cmdScan(long id, NSDictionary *q){
     rc = DSC(DG_IMAGE, DAT_IMGFILE, MSG_GET, NULL);
     if (rc != RC_XFERDONE && rc != RC_SUCCESS) { fail = twainFailure(id, "IMAGEFILEXFER"); break; }
     [files addObject:path];
-    TWPEND pend = {0}; rc = DSC(DG_CONTROL, DAT_PEND, MSG_ENDXFER, &pend);
+    TWPEND pend = {0};
+    rc = DSC(DG_CONTROL, DAT_PEND, MSG_ENDXFER, &pend);
     if (rc != RC_SUCCESS) { fail = twainFailure(id, "ENDXFER"); break; }
     if (pend.Count == 0) break;                           // all pages done
+    // Count is -1 ("more may come") with XFERCOUNT=-1; the driver then blocks waiting for a page that never arrives.
+    // Stop as soon as the feeder is empty.
+    { U32 l = 1; if (getCapCur(0x1003, &l) && (l & 0xFFFF) == 0) break; }
   }
+  [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.5]];   // let queued driver-dialog work run
   { TWPEND pend = {0}; DSC(DG_CONTROL, DAT_PEND, MSG_RESET, &pend); }
   DSC(DG_CONTROL, DAT_UI, MSG_DISABLEDS, &ui);
   if (fail) {
