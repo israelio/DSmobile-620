@@ -106,4 +106,34 @@ final class PDFImportModelTests: XCTestCase {
         XCTAssertEqual(m.batch.pages.count, 0)
         XCTAssertNotNil(m.error); XCTAssertNil(m.sourcePDF)
     }
+
+    func testReplaceOriginalOverwritesSameFile() async throws {
+        let m = model(); let url = try pdf("orig")
+        await m.importPDF(url)
+        m.batch.append(TestImages.page())
+        let urls = await m.finish(name: "ignored", folder: dir, options: ExportOptions(format: .pdf, dpi: 200), replacing: url)
+        XCTAssertEqual(urls, [url])
+        XCTAssertEqual(PDFDocument(url: url)?.pageCount, 3)
+        let leftovers = try FileManager.default.contentsOfDirectory(atPath: dir.path).filter { $0.hasPrefix(".") && $0.contains("replace") }
+        XCTAssertTrue(leftovers.isEmpty)
+        XCTAssertTrue(m.batch.pages.isEmpty); XCTAssertNil(m.sourcePDF)
+    }
+
+    func testSaveAsNewLeavesOriginal() async throws {
+        let m = model(); let url = try pdf("orig")
+        await m.importPDF(url)
+        m.batch.append(TestImages.page())
+        let urls = await m.finish(name: "orig", folder: dir, options: ExportOptions(format: .pdf, dpi: 200))
+        XCTAssertEqual(urls.map(\.lastPathComponent), ["orig 2.pdf"])
+        XCTAssertEqual(PDFDocument(url: url)?.pageCount, 2)
+    }
+
+    func testReplaceRejectsNonPDFFormat() async throws {
+        let m = model(); let url = try pdf("orig")
+        await m.importPDF(url)
+        let urls = await m.finish(name: "x", folder: dir, options: ExportOptions(format: .png, dpi: 200), replacing: url)
+        XCTAssertTrue(urls.isEmpty); XCTAssertNotNil(m.error)
+        XCTAssertEqual(m.batch.pages.count, 2)
+        XCTAssertEqual(PDFDocument(url: url)?.pageCount, 2)
+    }
 }

@@ -147,14 +147,29 @@ public final class AppModel {
     // MARK: export
 
     /// Renders every page and writes it. The batch is cleared only after the write succeeds.
+    /// With `replacing`, the result is written beside that file and swapped in atomically instead of going to `folder`.
     @discardableResult
-    public func finish(name: String, folder: URL, options: ExportOptions) async -> [URL] {
+    public func finish(name: String, folder: URL, options: ExportOptions, replacing original: URL? = nil) async -> [URL] {
         let pages = batch.pages
         let dpi = options.dpi
+        if original != nil, options.format != .pdf, options.format != .searchablePDF {
+            error = "Replace original needs a PDF format."
+            return []
+        }
         do {
-            let urls = try await Task.detached {
+            let urls = try await Task.detached { () -> [URL] in
                 var o = options; o.dpi = dpi
-                return try Exporter.export(pages.map(ImagePipeline.render), name: name, to: folder, options: o)
+                let images = pages.map(ImagePipeline.render)
+                guard let original else { return try Exporter.export(images, name: name, to: folder, options: o) }
+                let tmp = try Exporter.export(images, name: ".replace-\(UUID().uuidString)",
+                                              to: original.deletingLastPathComponent(), options: o)[0]
+                do {
+                    _ = try FileManager.default.replaceItemAt(original, withItemAt: tmp)
+                } catch {
+                    try? FileManager.default.removeItem(at: tmp)
+                    throw ExportError.cannotWrite(error.localizedDescription)
+                }
+                return [original]
             }.value
             batch.clear(); autosave.clear(); error = nil
             return urls
