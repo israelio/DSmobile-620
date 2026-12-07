@@ -24,7 +24,8 @@ public final class AppModel {
 
     private var engine: ScanEngine
     private let autosave: BatchStore
-    private var idFront: CGImage?
+    /// Scanned front of an ID card while waiting for the back; shown in the stage preview.
+    public private(set) var idFront: Page?
     /// Manual duplex: number of front pages once the user has started scanning the backs; nil while scanning fronts.
     public private(set) var backsStart: Int?
     /// Page being rescanned (set by the editor).
@@ -142,11 +143,11 @@ public final class AppModel {
         if profile.kind == .idCard {
             if let front = idFront {
                 idFront = nil; status = .idle
-                appendID(front: front, back: img)
+                appendID(front: front.raw, back: img)
             } else if !settings.idBothSides {
                 appendID(front: img, back: nil)
             } else {
-                idFront = img; status = .needsBack
+                idFront = Page(raw: img, kind: .idCard, settings: settings); status = .needsBack
             }
         } else {
             batch.append(Page(raw: img, kind: profile.kind, settings: settings))
@@ -186,7 +187,7 @@ public final class AppModel {
     public func finishIDFrontOnly() {
         guard let front = idFront else { return }
         idFront = nil; status = .idle
-        appendID(front: front, back: nil)
+        appendID(front: front.raw, back: nil)
     }
 
     public func cancelIDCard() { idFront = nil; status = .idle }

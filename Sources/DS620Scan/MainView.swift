@@ -182,10 +182,16 @@ struct Stage: View {
                     }.clipShape(RoundedRectangle(cornerRadius: 16))
                     .onAppear { withAnimation(.easeInOut(duration: 1.1).repeatForever(autoreverses: true)) { sweep = true } }
                     .onDisappear { sweep = false }
+                } else if model.status == .needsBack, let front = model.idFront {
+                    // Scanned front on top, flip prompt below.
+                    VStack(spacing: 0) {
+                        StagePreview(page: front).padding(18).frame(maxHeight: .infinity)
+                        flip.frame(maxHeight: .infinity)
+                    }
                 } else if let last = model.batch.pages.last {
                     StagePreview(page: last).padding(18)
                 }
-                if model.status == .needsBack { flip }
+                if model.status == .needsBack && model.idFront == nil { flip }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .overlay(alignment: .bottom) {
@@ -212,7 +218,6 @@ struct Stage: View {
             Text("Then scan the back side").font(.system(size: 12)).foregroundStyle(Theme.muted)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.black.opacity(0.7), in: RoundedRectangle(cornerRadius: 16))
     }
 }
 
