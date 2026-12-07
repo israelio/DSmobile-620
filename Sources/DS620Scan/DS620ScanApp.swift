@@ -13,6 +13,12 @@ struct DS620ScanApp: App {
         }
         .defaultSize(width: 1040, height: 700)
         .windowStyle(.hiddenTitleBar)
+        .commands {
+            CommandGroup(after: .newItem) {
+                Button("Open PDF…") { NotificationCenter.default.post(name: .openPDF, object: nil) }
+                    .keyboardShortcut("o")
+            }
+        }
         MenuBarExtra("DS620", systemImage: "scanner") { MenuBarView().environment(model) }
             .menuBarExtraStyle(.window)
     }
@@ -54,3 +60,5 @@ enum Fixture {
         return ctx.makeImage()!
     }
 }
+
+extension Notification.Name { static let openPDF = Notification.Name("DS620OpenPDF") }

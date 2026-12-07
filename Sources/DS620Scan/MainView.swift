@@ -1,10 +1,12 @@
 import ScanCore
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct MainView: View {
     @Environment(AppModel.self) private var model
     @State private var showSettings = false
     @State private var showFinish = false
+    @State private var showOpen = false
     @State private var editing: UUID?
     @State private var search = ""
 
@@ -28,9 +30,21 @@ struct MainView: View {
         .task { model.startStatusPolling() }
         .sheet(isPresented: $showFinish) { FinishSheet().environment(model) }
         .sheet(item: $editing.asIdentifiable) { EditorSheet(startID: $0.id).environment(model) }
+        .fileImporter(isPresented: $showOpen, allowedContentTypes: [.pdf], allowsMultipleSelection: true) { r in
+            if case .success(let urls) = r { open(urls) }
+        }
+        .dropDestination(for: URL.self) { urls, _ in
+            let pdfs = urls.filter { $0.pathExtension.lowercased() == "pdf" }
+            open(pdfs); return !pdfs.isEmpty
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .openPDF)) { _ in showOpen = true }
         .onKeyPress(characters: .init(charactersIn: "z"), phases: .down) { p in
             guard p.modifiers == .command else { return .ignored }; model.batch.undo(); return .handled
         }
+    }
+
+    private func open(_ urls: [URL]) {
+        Task { for u in urls where u.pathExtension.lowercased() == "pdf" { await model.importPDF(u) } }
     }
 
     private var ledColor: Color {
@@ -73,6 +87,7 @@ struct MainView: View {
                 Chip(text: "Flip the card, then scan", color: Theme.warn)
                 Button("Cancel") { model.cancelIDCard() }.buttonStyle(GlassButton())
             }
+            Button("Open PDF…") { showOpen = true }.buttonStyle(GlassButton())
             Button("Clear") { model.batch.clear() }.buttonStyle(GlassButton()).disabled(model.batch.pages.isEmpty)
             Button {
                 Task { await model.scan() }
