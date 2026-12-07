@@ -2,3 +2,9 @@
 build/
 .swiftpm/
 *.xcodeproj
+xcuserdata/
+.DS_Store
+
+# compiled spike binaries
+spike/probe
+spike/twspike
