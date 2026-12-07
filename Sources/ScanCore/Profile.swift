@@ -8,12 +8,10 @@ public struct Profile: Codable, Equatable, Identifiable, Sendable {
     public var kind: PageKind
     public var settings: ScanSettings
     public var isBuiltIn: Bool
-    /// Smart profile: kind is detected per scan.
-    public var isSmart: Bool
 
-    public init(id: UUID = UUID(), name: String, kind: PageKind, settings: ScanSettings, isBuiltIn: Bool = false, isSmart: Bool = false) {
+    public init(id: UUID = UUID(), name: String, kind: PageKind, settings: ScanSettings, isBuiltIn: Bool = false) {
         self.id = id; self.name = name; self.kind = kind; self.settings = settings
-        self.isBuiltIn = isBuiltIn; self.isSmart = isSmart
+        self.isBuiltIn = isBuiltIn
     }
 
     public static var builtIns: [Profile] {
@@ -21,9 +19,8 @@ public struct Profile: Codable, Equatable, Identifiable, Sendable {
             var x = ScanSettings(); x.mode = m; x.dpi = dpi; x.contrast = contrast; x.sharpness = sharp; return x
         }
         return [
-            Profile(id: UUID(uuidString: "00000000-0000-0000-0000-000000000001")!, name: "Smart", kind: .document, settings: s(.color, 300), isBuiltIn: true, isSmart: true),
-            Profile(id: UUID(uuidString: "00000000-0000-0000-0000-000000000002")!, name: "Receipt", kind: .receipt, settings: s(.gray, 200, contrast: 20, sharp: 60), isBuiltIn: true),
             Profile(id: UUID(uuidString: "00000000-0000-0000-0000-000000000003")!, name: "Document", kind: .document, settings: s(.color, 300), isBuiltIn: true),
+            Profile(id: UUID(uuidString: "00000000-0000-0000-0000-000000000002")!, name: "Receipt", kind: .receipt, settings: s(.gray, 200, contrast: 20, sharp: 60), isBuiltIn: true),
             Profile(id: UUID(uuidString: "00000000-0000-0000-0000-000000000004")!, name: "Photo", kind: .photo, settings: s(.color, 600, sharp: 40), isBuiltIn: true),
             Profile(id: UUID(uuidString: "00000000-0000-0000-0000-000000000005")!, name: "ID card", kind: .idCard, settings: s(.color, 600), isBuiltIn: true),
         ]

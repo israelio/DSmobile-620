@@ -63,8 +63,6 @@ struct MainView: View {
             @Bindable var m = model
             Toggle(isOn: $m.autoScan) { Text("Auto-scan").font(.system(size: 13)) }
                 .toggleStyle(PillToggle())
-            Button("Simulate paper insert") { Task { await model.scan() } }
-                .buttonStyle(GlassButton()).disabled(model.status == .scanning)
             Button { showSettings.toggle() } label: {
                 Text("⚙ Adjust · \(model.settings.mode == .color ? "Color" : model.settings.mode == .gray ? "Gray" : "B&W") \(model.settings.dpi)")
             }

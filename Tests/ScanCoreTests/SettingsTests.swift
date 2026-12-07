@@ -23,7 +23,7 @@ final class SettingsTests: XCTestCase {
 
     func testBuiltInProfiles() {
         let names = Profile.builtIns.map(\.name)
-        XCTAssertEqual(names, ["Smart", "Receipt", "Document", "Photo", "ID card"])
+        XCTAssertEqual(names, ["Document", "Receipt", "Photo", "ID card"])
         XCTAssertEqual(Profile.builtIns[1].settings.mode, .gray)
         XCTAssertEqual(Profile.builtIns[3].settings.dpi, 600)
     }
@@ -35,16 +35,16 @@ final class SettingsTests: XCTestCase {
         var s = ScanSettings(); s.dpi = 150
         let p = store.add(name: "Mine", kind: .document, settings: s)
         let reloaded = ProfileStore(url: url)
-        XCTAssertEqual(reloaded.profiles.count, 6)
+        XCTAssertEqual(reloaded.profiles.count, 5)
         XCTAssertEqual(reloaded.profiles.last?.name, "Mine")
         XCTAssertEqual(reloaded.profiles.last?.settings.dpi, 150)
         reloaded.remove(id: p.id)
-        XCTAssertEqual(ProfileStore(url: url).profiles.count, 5)
+        XCTAssertEqual(ProfileStore(url: url).profiles.count, 4)
     }
 
     func testBuiltInProfileCannotBeRemoved() {
         let store = ProfileStore()
         store.remove(id: store.profiles[0].id)
-        XCTAssertEqual(store.profiles.count, 5)
+        XCTAssertEqual(store.profiles.count, 4)
     }
 }
