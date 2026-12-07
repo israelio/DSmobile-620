@@ -50,9 +50,19 @@ public final class AppModel {
         if let p = allProfiles.first(where: { $0.id == id }) { settings = p.settings }
     }
 
-    public func saveProfile(named name: String) {
-        let p = profiles.add(name: name, kind: profile.kind, settings: settings)
+    /// Settings differ from the selected profile's saved ones.
+    public var settingsModified: Bool { settings != profile.settings }
+
+    public func saveProfile(named name: String, kind: PageKind? = nil) {
+        let p = profiles.add(name: name, kind: kind ?? profile.kind, settings: settings)
         allProfiles = profiles.profiles; profileID = p.id
+    }
+
+    /// Writes the current settings into the selected user profile.
+    public func updateCurrentProfile() {
+        guard !profile.isBuiltIn else { return }
+        profiles.update(id: profileID, kind: profile.kind, settings: settings)
+        allProfiles = profiles.profiles
     }
 
     public func deleteCurrentProfile() {

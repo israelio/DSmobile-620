@@ -47,6 +47,12 @@ public final class ProfileStore {
         profiles.append(p); save(); return p
     }
 
+    /// Overwrites a user profile's settings (and kind). Built-ins are read-only.
+    public func update(id: UUID, kind: PageKind, settings: ScanSettings) {
+        guard let i = profiles.firstIndex(where: { $0.id == id && !$0.isBuiltIn }) else { return }
+        profiles[i].kind = kind; profiles[i].settings = settings; save()
+    }
+
     public func remove(id: UUID) {
         profiles.removeAll { $0.id == id && !$0.isBuiltIn }; save()
     }

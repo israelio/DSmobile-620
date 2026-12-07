@@ -94,6 +94,24 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(m.profile.kind, Profile.builtIns[0].kind)
     }
 
+    func testUpdateTemplateKeepsEditsAndBuiltInsAreReadOnly() {
+        let m = model(FakeEngine())
+        m.settings.dpi = 150
+        XCTAssertTrue(m.settingsModified)
+        m.updateCurrentProfile()                       // built-in: ignored
+        XCTAssertEqual(m.profile.settings.dpi, 300)
+        m.saveProfile(named: "Mine", kind: .photo)
+        XCTAssertEqual(m.profile.kind, .photo)
+        XCTAssertFalse(m.settingsModified)
+        m.settings.dpi = 450
+        XCTAssertTrue(m.settingsModified)
+        m.updateCurrentProfile()
+        XCTAssertFalse(m.settingsModified)
+        m.select(profile: Profile.builtIns[0].id)
+        m.select(profile: m.allProfiles.last!.id)
+        XCTAssertEqual(m.settings.dpi, 450)
+    }
+
     // MARK: status polling
 
     final class StatusEngine: ScanEngine, @unchecked Sendable {

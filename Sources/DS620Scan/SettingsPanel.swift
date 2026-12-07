@@ -7,6 +7,8 @@ struct SettingsPanel: View {
     @State private var tab = 0
     @State private var info: DeviceInfo?
     @State private var newName = ""
+    @State private var newKind = PageKind.document
+    @State private var naming = false
 
     var body: some View {
         @Bindable var m = model
@@ -22,6 +24,7 @@ struct SettingsPanel: View {
                 default: information
                 }
             }.frame(minHeight: 300, alignment: .top).formStyle(.columns)
+            templateRow
             HStack {
                 Button("Default") { model.resetSettings() }.buttonStyle(GlassButton())
                 Spacer()
@@ -30,6 +33,31 @@ struct SettingsPanel: View {
         }
         .padding(16).frame(width: 440).themedSurface()
         .onChange(of: model.settings) { _, _ in model.settings.clamp() }
+    }
+
+    /// Template picker with save-as-new, update and delete, visible on every tab.
+    var templateRow: some View {
+        HStack {
+            Picker("Template", selection: Binding(get: { model.profileID }, set: { model.select(profile: $0) })) {
+                ForEach(model.allProfiles) { Text($0.name).tag($0.id) }
+            }
+            if !model.profile.isBuiltIn {
+                Button("Update") { model.updateCurrentProfile() }.disabled(!model.settingsModified)
+                    .help("Save the current settings into “\(model.profile.name)”")
+            }
+            Button("Save as…") { newName = ""; newKind = model.profile.kind; naming = true }
+                .help("Save the current settings as a new template")
+            Button { model.deleteCurrentProfile() } label: { Image(systemName: "trash") }
+                .disabled(model.profile.isBuiltIn).help("Delete this template")
+        }
+        .alert("Save template", isPresented: $naming) {
+            TextField("Name", text: $newName)
+            Button("Save") {
+                let n = newName.trimmingCharacters(in: .whitespaces)
+                if !n.isEmpty { model.saveProfile(named: n, kind: newKind) }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { Text("Saves the current settings so you can pick them again from the profile bar.") }
     }
 
     func image(_ s: Binding<ScanSettings>) -> some View {
@@ -46,13 +74,6 @@ struct SettingsPanel: View {
             Picker("Page size", selection: s.pageSize) { ForEach(PageSize.all) { Text($0.name).tag($0) } }
             Toggle("Auto-crop", isOn: s.autoCrop); Toggle("Deskew", isOn: s.deskew)
             Toggle("Skip blank pages", isOn: s.skipBlank); Toggle("OCR (searchable PDF)", isOn: s.ocr)
-            HStack {
-                Picker("Profile", selection: Binding(get: { model.profileID }, set: { model.select(profile: $0) })) {
-                    ForEach(model.allProfiles) { Text($0.name).tag($0.id) }
-                }
-                Button { newName = "My profile"; model.saveProfile(named: newName) } label: { Image(systemName: "plus") }
-                Button { model.deleteCurrentProfile() } label: { Image(systemName: "minus") }.disabled(model.profile.isBuiltIn)
-            }
         }
     }
 
