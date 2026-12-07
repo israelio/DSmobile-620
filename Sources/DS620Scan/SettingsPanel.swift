@@ -74,6 +74,7 @@ struct SettingsPanel: View {
             Picker("Invert", selection: s.invert) { Text("Black on White").tag(InvertMode.blackOnWhite); Text("White on Black").tag(InvertMode.whiteOnBlack) }
             Picker("Page size", selection: s.pageSize) { ForEach(PageSize.all) { Text($0.name).tag($0) } }
             if model.profile.kind == .idCard {
+                Picker("ID sides", selection: s.idBothSides) { Text("Both sides").tag(true); Text("Front only").tag(false) }.pickerStyle(.segmented)
                 Toggle("ID real size on page", isOn: s.idRealSize).help("Place front and back at true size on a page. Save at the scan dpi.")
                 if s.wrappedValue.idRealSize {
                     Picker("Page", selection: s.idPaper) { ForEach(IDPaper.allCases, id: \.self) { Text($0.title).tag($0) } }.pickerStyle(.segmented)

@@ -142,10 +142,9 @@ public final class AppModel {
         if profile.kind == .idCard {
             if let front = idFront {
                 idFront = nil; status = .idle
-                let merged = settings.idRealSize
-                    ? ImagePipeline.mergeOnPage(front: front, back: img, dpi: settings.dpi, paper: settings.idPaper)
-                    : ImagePipeline.mergeTwoSided(front: front, back: img)
-                batch.append(Page(raw: merged, kind: .idCard, settings: settings))
+                appendID(front: front, back: img)
+            } else if !settings.idBothSides {
+                appendID(front: img, back: nil)
             } else {
                 idFront = img; status = .needsBack
             }
@@ -173,6 +172,21 @@ public final class AppModel {
     public func cancelBacks() {
         if let n = backsStart, batch.pages.count > n { batch.delete(Set(batch.pages[n...].map(\.id))) }
         backsStart = nil
+    }
+
+    private func appendID(front: CGImage, back: CGImage?) {
+        let merged: CGImage
+        if settings.idRealSize { merged = ImagePipeline.mergeOnPage(front: front, back: back, dpi: settings.dpi, paper: settings.idPaper) }
+        else if let back { merged = ImagePipeline.mergeTwoSided(front: front, back: back) }
+        else { merged = front }
+        batch.append(Page(raw: merged, kind: .idCard, settings: settings))
+    }
+
+    /// Keeps the scanned front as a one-sided ID page.
+    public func finishIDFrontOnly() {
+        guard let front = idFront else { return }
+        idFront = nil; status = .idle
+        appendID(front: front, back: nil)
     }
 
     public func cancelIDCard() { idFront = nil; status = .idle }

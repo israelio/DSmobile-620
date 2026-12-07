@@ -85,6 +85,7 @@ struct MainView: View {
             Spacer()
             if model.status == .needsBack {
                 Chip(text: "Flip the card, then scan", color: Theme.warn)
+                Button("Front only") { model.finishIDFrontOnly() }.buttonStyle(GlassButton())
                 Button("Cancel") { model.cancelIDCard() }.buttonStyle(GlassButton())
             }
             if model.settings.bothSides && model.status != .scanning {

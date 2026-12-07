@@ -66,6 +66,24 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(m.batch.pages[0].raw.width, 850); XCTAssertEqual(m.batch.pages[0].raw.height, 1100)
     }
 
+    func testIDCardFrontOnlySetting() async {
+        let m = model(FakeEngine(pages: [TestImages.solid(300, 200)]))
+        m.select(profile: Profile.builtIns.first { $0.kind == .idCard }!.id)
+        m.settings.autoCrop = false; m.settings.skipBlank = false; m.settings.idBothSides = false
+        await m.scan()
+        XCTAssertEqual(m.status, .idle); XCTAssertEqual(m.batch.pages.count, 1); XCTAssertEqual(m.batch.pages[0].raw.height, 200)
+    }
+
+    func testIDCardSkipBackKeepsFront() async {
+        let m = model(FakeEngine(pages: [TestImages.solid(300, 200)]))
+        m.select(profile: Profile.builtIns.first { $0.kind == .idCard }!.id)
+        m.settings.autoCrop = false; m.settings.skipBlank = false
+        await m.scan()
+        XCTAssertEqual(m.status, .needsBack)
+        m.finishIDFrontOnly()
+        XCTAssertEqual(m.status, .idle); XCTAssertEqual(m.batch.pages.count, 1)
+    }
+
     func testRescanReplacesPage() async {
         let m = model(FakeEngine(pages: [TestImages.solid(10, 10), TestImages.solid(77, 10)]))
         m.settings.autoCrop = false; m.settings.skipBlank = false

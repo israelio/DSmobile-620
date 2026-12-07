@@ -109,19 +109,20 @@ public enum ImagePipeline {
 
     /// ID card at true size: front above back, centered on an A4 or Letter page at `dpi`, with no scaling,
     /// so exporting at the same dpi prints each side at its physical size.
-    public static func mergeOnPage(front: CGImage, back: CGImage, dpi: Int, paper: IDPaper = .a4) -> CGImage {
+    public static func mergeOnPage(front: CGImage, back: CGImage?, dpi: Int, paper: IDPaper = .a4) -> CGImage {
         let w = Int((paper.mm.w / 25.4 * Double(dpi)).rounded()), h = Int((paper.mm.h / 25.4 * Double(dpi)).rounded())
         let gap = Int((10.0 / 25.4 * Double(dpi)).rounded())
-        let total = front.height + back.height + gap
+        let backH = back?.height ?? 0
+        let total = front.height + (back == nil ? 0 : backH + gap)
         // Larger than the page: fall back to the tight sheet rather than clipping.
-        guard max(front.width, back.width) <= w, total <= h,
+        guard max(front.width, back?.width ?? 0) <= w, total <= h,
               let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: rgb,
                                   bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-        else { return mergeTwoSided(front: front, back: back) }
+        else { return back.map { mergeTwoSided(front: front, back: $0) } ?? front }
         ctx.setFillColor(gray: 1, alpha: 1); ctx.fill(CGRect(x: 0, y: 0, width: w, height: h))
-        let top = (h - total) / 2 + back.height + gap     // bottom edge of the front, from the page bottom
+        let top = (h - total) / 2 + (back == nil ? 0 : backH + gap)     // bottom edge of the front, from the page bottom
         ctx.draw(front, in: CGRect(x: (w - front.width) / 2, y: top, width: front.width, height: front.height))
-        ctx.draw(back, in: CGRect(x: (w - back.width) / 2, y: top - gap - back.height, width: back.width, height: back.height))
+        if let back { ctx.draw(back, in: CGRect(x: (w - back.width) / 2, y: top - gap - back.height, width: back.width, height: back.height)) }
         return ctx.makeImage() ?? front
     }
 

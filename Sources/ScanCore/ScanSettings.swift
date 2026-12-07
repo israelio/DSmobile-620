@@ -69,6 +69,8 @@ public struct ScanSettings: Codable, Equatable, Sendable {
     /// ID card scans: place front and back at true size on an A4 or Letter page instead of a tight sheet.
     public var idRealSize = false
     public var idPaper: IDPaper = .a4
+    /// ID card scans: ask for the back after the front. Off = front only.
+    public var idBothSides = true
 
     public init() {}
 
@@ -80,7 +82,7 @@ public struct ScanSettings: Codable, Equatable, Sendable {
         get(.dpi, &dpi); get(.invert, &invert); get(.dropout, &dropout); get(.pageSize, &pageSize); get(.unit, &unit)
         get(.landscape, &landscape); get(.xOffset, &xOffset); get(.yOffset, &yOffset); get(.rotation, &rotation)
         get(.mirror, &mirror); get(.timeoutSeconds, &timeoutSeconds); get(.autoCrop, &autoCrop); get(.deskew, &deskew)
-        get(.ocr, &ocr); get(.skipBlank, &skipBlank); get(.bothSides, &bothSides); get(.idRealSize, &idRealSize); get(.idPaper, &idPaper)
+        get(.ocr, &ocr); get(.skipBlank, &skipBlank); get(.bothSides, &bothSides); get(.idRealSize, &idRealSize); get(.idPaper, &idPaper); get(.idBothSides, &idBothSides)
     }
 
     /// The scanner's optical range is 72...600 dpi.
