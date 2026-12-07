@@ -1,0 +1,51 @@
+import PDFKit
+import XCTest
+@testable import ScanCore
+
+final class PDFImportTests: XCTestCase {
+    var dir: URL!
+    override func setUpWithError() throws {
+        dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    }
+    override func tearDown() { try? FileManager.default.removeItem(at: dir) }
+
+    /// Two-page PDF: 72x144 pt, then 144x72 pt (Exporter at 300 dpi of 300x600 / 600x300 px).
+    func makePDF(name: String = "in") throws -> URL {
+        try Exporter.export([TestImages.solid(300, 600), TestImages.solid(600, 300)], name: name, to: dir,
+                            options: ExportOptions(format: .pdf, dpi: 300))[0]
+    }
+
+    func testImporterPageCountAndSize() throws {
+        let imgs = try PDFImporter.images(from: makePDF())
+        XCTAssertEqual(imgs.count, 2)
+        // 72x144 pt at 200 dpi = 200x400 px
+        XCTAssertEqual(imgs[0].width, 200); XCTAssertEqual(imgs[0].height, 400)
+        XCTAssertEqual(imgs[1].width, 400); XCTAssertEqual(imgs[1].height, 200)
+    }
+
+    func testUnreadableThrows() throws {
+        let bad = dir.appendingPathComponent("bad.pdf")
+        try Data("not a pdf".utf8).write(to: bad)
+        XCTAssertThrowsError(try PDFImporter.images(from: bad)) {
+            XCTAssertEqual($0 as? PDFImportError, .unreadable)
+        }
+    }
+
+    func testLockedThrows() throws {
+        let src = PDFDocument(url: try makePDF())!
+        let locked = dir.appendingPathComponent("locked.pdf")
+        XCTAssertTrue(src.write(to: locked, withOptions: [.userPasswordOption: "pw", .ownerPasswordOption: "pw"]))
+        XCTAssertThrowsError(try PDFImporter.images(from: locked)) {
+            XCTAssertEqual($0 as? PDFImportError, .locked)
+        }
+    }
+
+    func testEmptyThrows() throws {
+        let empty = dir.appendingPathComponent("empty.pdf")
+        // PDFDocument().write(to:) writes nothing, so hand-roll a valid zero-page PDF.
+        let body = "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[]/Count 0>>endobj\ntrailer<</Root 1 0 R/Size 3>>\n%%EOF\n"
+        try Data(body.utf8).write(to: empty)
+        XCTAssertThrowsError(try PDFImporter.images(from: empty))
+    }
+}
