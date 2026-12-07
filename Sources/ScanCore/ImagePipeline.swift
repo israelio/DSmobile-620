@@ -107,6 +107,24 @@ public enum ImagePipeline {
         return ctx.makeImage() ?? front
     }
 
+    /// ID card at true size: front above back, centered on an A4 page at `dpi`, with no scaling,
+    /// so exporting at the same dpi prints each side at its physical size.
+    public static func mergeOnA4(front: CGImage, back: CGImage, dpi: Int) -> CGImage {
+        let w = Int((210.0 / 25.4 * Double(dpi)).rounded()), h = Int((297.0 / 25.4 * Double(dpi)).rounded())
+        let gap = Int((10.0 / 25.4 * Double(dpi)).rounded())
+        let total = front.height + back.height + gap
+        // Larger than the page: fall back to the tight sheet rather than clipping.
+        guard max(front.width, back.width) <= w, total <= h,
+              let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: rgb,
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return mergeTwoSided(front: front, back: back) }
+        ctx.setFillColor(gray: 1, alpha: 1); ctx.fill(CGRect(x: 0, y: 0, width: w, height: h))
+        let top = (h - total) / 2 + back.height + gap     // bottom edge of the front, from the page bottom
+        ctx.draw(front, in: CGRect(x: (w - front.width) / 2, y: top, width: front.width, height: front.height))
+        ctx.draw(back, in: CGRect(x: (w - back.width) / 2, y: top - gap - back.height, width: back.width, height: back.height))
+        return ctx.makeImage() ?? front
+    }
+
     /// True when the page is (nearly) uniform: no ink worth keeping.
     public static func isBlank(_ img: CGImage, threshold: Double = 0.002) -> Bool {
         let n = 64

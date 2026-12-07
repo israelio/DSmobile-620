@@ -48,6 +48,15 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(m.batch.pages[0].raw.height, 200 + 200 + 120)
     }
 
+    func testIDCardRealSizeLandsOnA4AtTrueSize() async {
+        let m = model(FakeEngine(pages: [TestImages.solid(300, 200), TestImages.solid(300, 200)]))
+        m.select(profile: Profile.builtIns.first { $0.kind == .idCard }!.id)
+        m.settings.autoCrop = false; m.settings.skipBlank = false; m.settings.idRealSize = true; m.settings.dpi = 100
+        await m.scan(); await m.scan()
+        let raw = m.batch.pages[0].raw
+        XCTAssertEqual(raw.width, 827); XCTAssertEqual(raw.height, 1169)   // A4 at 100 dpi
+    }
+
     func testRescanReplacesPage() async {
         let m = model(FakeEngine(pages: [TestImages.solid(10, 10), TestImages.solid(77, 10)]))
         m.settings.autoCrop = false; m.settings.skipBlank = false

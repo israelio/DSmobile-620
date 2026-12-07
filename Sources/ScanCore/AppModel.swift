@@ -142,7 +142,10 @@ public final class AppModel {
         if profile.kind == .idCard {
             if let front = idFront {
                 idFront = nil; status = .idle
-                batch.append(Page(raw: ImagePipeline.mergeTwoSided(front: front, back: img), kind: .idCard, settings: settings))
+                let merged = settings.idRealSize
+                    ? ImagePipeline.mergeOnA4(front: front, back: img, dpi: settings.dpi)
+                    : ImagePipeline.mergeTwoSided(front: front, back: img)
+                batch.append(Page(raw: merged, kind: .idCard, settings: settings))
             } else {
                 idFront = img; status = .needsBack
             }

@@ -75,6 +75,9 @@ struct SettingsPanel: View {
             Picker("Page size", selection: s.pageSize) { ForEach(PageSize.all) { Text($0.name).tag($0) } }
             Toggle("Auto-crop", isOn: s.autoCrop); Toggle("Deskew", isOn: s.deskew)
             Toggle("Skip blank pages", isOn: s.skipBlank).disabled(s.wrappedValue.bothSides); Toggle("OCR (searchable PDF)", isOn: s.ocr)
+            if model.profile.kind == .idCard {
+                Toggle("ID real size on A4", isOn: s.idRealSize).help("Place front and back at true size on an A4 page. Save at the scan dpi.")
+            }
             Toggle("Both sides (manual flip)", isOn: s.bothSides).help("Scan fronts, flip the stack, scan backs")
             HStack {
                 Button("Apply to selected") { model.batch.applyTone(model.batch.selection, from: model.settings) }
