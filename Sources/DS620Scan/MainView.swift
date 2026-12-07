@@ -7,7 +7,6 @@ struct MainView: View {
     @State private var showFinish = false
     @State private var editing: UUID?
     @State private var search = ""
-    @State private var autoScan = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -26,11 +25,21 @@ struct MainView: View {
         .foregroundStyle(Theme.fg)
         .background(Backdrop())
         .preferredColorScheme(.dark)
+        .task { model.startStatusPolling() }
         .sheet(isPresented: $showFinish) { FinishSheet().environment(model) }
         .sheet(item: $editing.asIdentifiable) { EditorSheet(startID: $0.id).environment(model) }
         .onKeyPress(characters: .init(charactersIn: "z"), phases: .down) { p in
             guard p.modifiers == .command else { return .ignored }; model.batch.undo(); return .handled
         }
+    }
+
+    private var ledColor: Color {
+        model.error != nil || !model.deviceOnline ? Theme.danger : model.paperLoaded ? Theme.ok : Theme.warn
+    }
+    private var ledText: String {
+        if model.error != nil { return "Error" }
+        if !model.deviceOnline { return "DS-620 offline" }
+        return model.paperLoaded ? "Paper detected" : "Feed a page"
     }
 
     var header: some View {
@@ -39,9 +48,8 @@ struct MainView: View {
             ProfilePills()
             Spacer()
             HStack(spacing: 7) {
-                Circle().fill(model.error == nil ? Theme.ok : Theme.danger).frame(width: 8, height: 8)
-                    .shadow(color: (model.error == nil ? Theme.ok : Theme.danger).opacity(0.9), radius: 5)
-                Text(model.error == nil ? "DS-620 ready" : "Error").font(.system(size: 12)).foregroundStyle(Theme.muted)
+                Circle().fill(ledColor).frame(width: 8, height: 8).shadow(color: ledColor.opacity(0.9), radius: 5)
+                Text(ledText).font(.system(size: 12)).foregroundStyle(Theme.muted)
             }
             .padding(.horizontal, 12).padding(.vertical, 6).glass(20)
         }
@@ -52,7 +60,8 @@ struct MainView: View {
 
     var dock: some View {
         HStack(spacing: 12) {
-            Toggle(isOn: $autoScan) { Text("Auto-scan").font(.system(size: 13)) }
+            @Bindable var m = model
+            Toggle(isOn: $m.autoScan) { Text("Auto-scan").font(.system(size: 13)) }
                 .toggleStyle(PillToggle())
             Button("Simulate paper insert") { Task { await model.scan() } }
                 .buttonStyle(GlassButton()).disabled(model.status == .scanning)
@@ -168,7 +177,7 @@ struct Stage: View {
         switch model.status {
         case .scanning: "Scanning…"
         case .needsBack: "Flip the card and feed the back side"
-        case .idle: "Feed a page into the slot, or press Scan"
+        case .idle: model.paperLoaded ? "Paper detected" : "Feed a page into the slot, or press Scan"
         }
     }
 

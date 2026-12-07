@@ -4,7 +4,7 @@ import SwiftUI
 @main
 struct DS620ScanApp: App {
     @State private var model = AppModel(
-        engine: FakeEngine(pages: (0..<6).map { Fixture.page($0) }),   // replaced by TwainEngine in plan 2
+        engine: EngineFactory.make(),
         profiles: ProfileStore(url: URL.applicationSupportDirectory.appendingPathComponent("DS620 Scan/profiles.json")))
 
     var body: some Scene {
@@ -15,6 +15,30 @@ struct DS620ScanApp: App {
         .windowStyle(.hiddenTitleBar)
         MenuBarExtra("DS620", systemImage: "scanner") { MenuBarView().environment(model) }
             .menuBarExtraStyle(.window)
+    }
+}
+
+/// Picks the real scanner when the helper ships with the app and Rosetta works; otherwise the fake.
+/// DS620_FAKE=1 forces the fake engine.
+enum EngineFactory {
+    static func make() -> ScanEngine {
+        if ProcessInfo.processInfo.environment["DS620_FAKE"] == "1" { return fake() }
+        if let helper = helperURL(), TwainEngine.rosettaAvailable() { return TwainEngine(helper: helper) }
+        return fake()
+    }
+
+    static func fake() -> ScanEngine { FakeEngine(pages: (0..<6).map { Fixture.page($0) }) }
+
+    static func helperURL() -> URL? {
+        let fm = FileManager.default
+        let name = "ds620-twain-helper"
+        let exeDir = Bundle.main.executableURL?.deletingLastPathComponent()
+        let candidates = [
+            Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/\(name)"),
+            Bundle.main.resourceURL?.appendingPathComponent(name),
+            exeDir?.appendingPathComponent(name),
+        ].compactMap { $0 }
+        return candidates.first { fm.isExecutableFile(atPath: $0.path) }
     }
 }
 
