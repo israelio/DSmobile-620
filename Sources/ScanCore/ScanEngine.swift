@@ -3,6 +3,8 @@ import Foundation
 
 public enum ScanError: Error, Equatable, LocalizedError {
     case deviceNotFound, kextNotApproved, rosettaMissing, noPaper, paperJam, timeout, helperCrashed
+    /// Any other scanner-reported failure, with the helper's message.
+    case scannerFailure(String)
     public var errorDescription: String? {
         switch self {
         case .deviceNotFound: "Scanner not found. Connect the DSmobile 620."
@@ -12,11 +14,12 @@ public enum ScanError: Error, Equatable, LocalizedError {
         case .paperJam: "Paper jam. Clear the path and retry."
         case .timeout: "The scanner timed out."
         case .helperCrashed: "The scanner helper stopped. Retry."
+        case .scannerFailure(let m): m
         }
     }
     /// Errors the user can retry after fixing the cause.
     public var isRetryable: Bool {
-        switch self { case .noPaper, .paperJam, .timeout, .helperCrashed: true; default: false }
+        switch self { case .noPaper, .paperJam, .timeout, .helperCrashed, .scannerFailure: true; default: false }
     }
 }
 
@@ -28,11 +31,24 @@ public struct DeviceInfo: Equatable, Sendable {
     }
 }
 
+/// Live scanner state used for the header LED and auto-scan.
+public struct DeviceStatus: Equatable, Sendable {
+    public var online: Bool
+    public var paperLoaded: Bool
+    public init(online: Bool, paperLoaded: Bool) { self.online = online; self.paperLoaded = paperLoaded }
+}
+
 public protocol ScanEngine: Sendable {
     /// Scan whatever is in the feeder; one image per sheet.
     func scan(_ settings: ScanSettings) async throws -> [CGImage]
     func deviceInfo() async throws -> DeviceInfo
     func calibrate() async throws
+    /// Cheap poll of online/paper-sensor state. nil means the engine cannot tell.
+    func status() async -> DeviceStatus?
+}
+
+public extension ScanEngine {
+    func status() async -> DeviceStatus? { nil }
 }
 
 /// Hardware-free engine: replays fixture images, can be told to fail.
