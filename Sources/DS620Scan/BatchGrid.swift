@@ -40,6 +40,7 @@ struct BatchGrid: View {
                                 b.drop(b.selection.isSuperset(of: ids) && !b.selection.isEmpty ? b.selection : ids, before: p.id)
                                 return true
                             }
+                            .dropDestination(for: URL.self) { urls, _ in importPDFs(urls) }
                     }
                 }.padding(.bottom, 8)
             }
@@ -57,6 +58,7 @@ struct BatchGrid: View {
             }
         }
         .padding(16)
+        .dropDestination(for: URL.self) { urls, _ in importPDFs(urls) }
         .task(id: search) {
             guard !search.isEmpty else { return }
             for p in model.batch.pages where texts[p.id] == nil {
@@ -64,6 +66,13 @@ struct BatchGrid: View {
                 texts[p.id] = await Task.detached { Exporter.recognizeText(img) }.value
             }
         }
+    }
+
+    /// PDFs dropped on the column are imported into the batch; other files are ignored.
+    private func importPDFs(_ urls: [URL]) -> Bool {
+        let pdfs = urls.filter { $0.pathExtension.lowercased() == "pdf" }
+        Task { for u in pdfs { await model.importPDF(u) } }
+        return !pdfs.isEmpty
     }
 
     /// Rough size from raw pixels at JPEG-ish compression.
