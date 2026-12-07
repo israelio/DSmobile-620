@@ -20,7 +20,8 @@ public final class TwainEngine: ScanEngine, @unchecked Sendable {
         if useRosetta { client = HelperClient(executable: URL(fileURLWithPath: "/usr/bin/arch"), arguments: ["-x86_64", helper.path]) }
         else { client = HelperClient(executable: helper, arguments: []) }
         self.requestTimeout = requestTimeout; self.scanGrace = scanGrace
-        tempRoot = FileManager.default.temporaryDirectory.appendingPathComponent("ds620-scan-\(getpid())")
+        // Short on purpose: the driver cuts off long output paths (it failed silently at ~67 chars).
+        tempRoot = URL(fileURLWithPath: "/tmp/ds620-scan-\(getpid())")
     }
 
     public func shutdown() { Task { await client.shutdown() } }
@@ -37,7 +38,7 @@ public final class TwainEngine: ScanEngine, @unchecked Sendable {
     // MARK: ScanEngine
 
     public func scan(_ s: ScanSettings) async throws -> [CGImage] {
-        let dir = tempRoot.appendingPathComponent(UUID().uuidString)
+        let dir = tempRoot.appendingPathComponent(String(UUID().uuidString.prefix(8)))
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir) }
         let params = Self.scanParams(s, outDir: dir)

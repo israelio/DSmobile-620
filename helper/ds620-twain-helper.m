@@ -280,12 +280,13 @@ static NSDictionary *cmdScan(long id, NSDictionary *q){
     setDeadline(90);                                      // per page
     TWIMGINFO ii; memset(&ii, 0, sizeof ii); DSC(DG_IMAGE, DAT_IMGINFO, MSG_GET, &ii);
     TWSETUPFILE sf; memset(&sf, 0, sizeof sf);
-    NSString *path = [outDir stringByAppendingPathComponent:[NSString stringWithFormat:@"scan-%d-%d-%d.tiff", getpid(), (int)time(NULL), seq++]];
+    NSString *path = [outDir stringByAppendingPathComponent:[NSString stringWithFormat:@"s%d.tiff", seq++]];
     if (path.length >= sizeof sf.File) { fail = errReply(id, @"badRequest", @"outDir path too long."); break; }
     strcpy(sf.File, path.UTF8String); sf.Format = 1;     // TWFF_TIFF
     if (DSC(DG_CONTROL, DAT_SETUPFILE, MSG_SET, &sf) != RC_SUCCESS) { fail = twainFailure(id, "SETUPFILEXFER"); break; }
     rc = DSC(DG_IMAGE, DAT_IMGFILE, MSG_GET, NULL);
     if (rc != RC_XFERDONE && rc != RC_SUCCESS) { fail = twainFailure(id, "IMAGEFILEXFER"); break; }
+    if (![[NSFileManager defaultManager] fileExistsAtPath:path]) { fail = errReply(id, @"failed", [NSString stringWithFormat:@"Driver reported success but wrote no file at %@.", path]); break; }
     [files addObject:path];
     TWPEND pend = {0};
     rc = DSC(DG_CONTROL, DAT_PEND, MSG_ENDXFER, &pend);
