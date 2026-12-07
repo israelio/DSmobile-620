@@ -13,7 +13,7 @@ struct SettingsPanel: View {
         VStack(spacing: 12) {
             Picker("", selection: $tab) {
                 Text("Image").tag(0); Text("Paper").tag(1); Text("Options").tag(2); Text("Information").tag(3)
-            }.pickerStyle(.segmented).labelsHidden()
+            }.pickerStyle(.segmented).labelsHidden().tint(Theme.purple)
             Group {
                 switch tab {
                 case 0: image($m.settings)
@@ -21,14 +21,14 @@ struct SettingsPanel: View {
                 case 2: options($m.settings)
                 default: information
                 }
-            }.frame(minHeight: 300, alignment: .top)
+            }.frame(minHeight: 300, alignment: .top).formStyle(.columns)
             HStack {
-                Button("Default") { model.resetSettings() }
+                Button("Default") { model.resetSettings() }.buttonStyle(GlassButton())
                 Spacer()
-                Button("OK") { dismiss() }.keyboardShortcut(.defaultAction)
+                Button("OK") { dismiss() }.keyboardShortcut(.defaultAction).buttonStyle(GlassButton(prominent: true))
             }
         }
-        .padding().frame(width: 460)
+        .padding(16).frame(width: 440).themedSurface()
         .onChange(of: model.settings) { _, _ in model.settings.clamp() }
     }
 

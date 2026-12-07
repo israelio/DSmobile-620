@@ -7,19 +7,25 @@ struct MainView: View {
     @State private var showFinish = false
     @State private var editing: UUID?
     @State private var search = ""
+    @State private var autoScan = false
 
     var body: some View {
-        @Bindable var m = model
         VStack(spacing: 0) {
+            header
             if let err = model.error { ErrorBanner(text: err, retry: model.lastError?.isRetryable == true) }
             if model.restorable > 0 { RestoreBar() }
-            header
-            Divider()
-            BatchGrid(search: search, onOpen: { editing = $0 })
-            Divider()
-            footer
+            HStack(spacing: 0) {
+                Stage()
+                Rectangle().fill(Theme.line).frame(width: 1)
+                BatchGrid(search: $search, onOpen: { editing = $0 })
+                    .frame(width: 380)
+                    .background(Color.black.opacity(0.18))
+            }
+            dock
         }
-        .sheet(isPresented: $showSettings) { SettingsPanel().environment(model) }
+        .foregroundStyle(Theme.fg)
+        .background(Backdrop())
+        .preferredColorScheme(.dark)
         .sheet(isPresented: $showFinish) { FinishSheet().environment(model) }
         .sheet(item: $editing.asIdentifiable) { EditorSheet(startID: $0.id).environment(model) }
         .onKeyPress(characters: .init(charactersIn: "z"), phases: .down) { p in
@@ -28,33 +34,178 @@ struct MainView: View {
     }
 
     var header: some View {
-        @Bindable var m = model
-        return HStack(spacing: 10) {
-            Picker("Profile", selection: Binding(get: { model.profileID }, set: { model.select(profile: $0) })) {
-                ForEach(model.allProfiles) { Text($0.name).tag($0.id) }
-            }.frame(width: 190)
-            Button("Settings…") { showSettings = true }
+        HStack(spacing: 14) {
+            Text("DS620 Scan").font(.system(size: 15, weight: .bold))
+            ProfilePills()
             Spacer()
-            TextField("Search text", text: $search).textFieldStyle(.roundedBorder).frame(width: 150)
-        }.padding(10)
+            HStack(spacing: 7) {
+                Circle().fill(model.error == nil ? Theme.ok : Theme.danger).frame(width: 8, height: 8)
+                    .shadow(color: (model.error == nil ? Theme.ok : Theme.danger).opacity(0.9), radius: 5)
+                Text(model.error == nil ? "DS-620 ready" : "Error").font(.system(size: 12)).foregroundStyle(Theme.muted)
+            }
+            .padding(.horizontal, 12).padding(.vertical, 6).glass(20)
+        }
+        .padding(.horizontal, 18).frame(height: 56)
+        .background(Color.black.opacity(0.2))
+        .overlay(alignment: .bottom) { Rectangle().fill(Theme.line).frame(height: 1) }
     }
 
-    var footer: some View {
-        HStack {
-            Button { Task { await model.scan() } } label: {
-                Label(model.status == .needsBack ? "Scan back side" : "Scan", systemImage: "scanner")
+    var dock: some View {
+        HStack(spacing: 12) {
+            Toggle(isOn: $autoScan) { Text("Auto-scan").font(.system(size: 13)) }
+                .toggleStyle(PillToggle())
+            Button("Simulate paper insert") { Task { await model.scan() } }
+                .buttonStyle(GlassButton()).disabled(model.status == .scanning)
+            Button { showSettings.toggle() } label: {
+                Text("⚙ Adjust · \(model.settings.mode == .color ? "Color" : model.settings.mode == .gray ? "Gray" : "B&W") \(model.settings.dpi)")
             }
-            .buttonStyle(.borderedProminent).keyboardShortcut(.return, modifiers: .command)
-            .disabled(model.status == .scanning)
-            if model.status == .scanning { ProgressView().controlSize(.small) }
-            if model.status == .needsBack {
-                Text("Flip the card, then scan again").foregroundStyle(.secondary)
-                Button("Cancel") { model.cancelIDCard() }
-            }
+            .buttonStyle(GlassButton())
+            .popover(isPresented: $showSettings, arrowEdge: .top) { SettingsPanel().environment(model) }
             Spacer()
-            Text("\(model.batch.pages.count) pages").foregroundStyle(.secondary)
-            Button("Finish…") { showFinish = true }.disabled(model.batch.pages.isEmpty)
-        }.padding(10)
+            if model.status == .needsBack {
+                Chip(text: "Flip the card, then scan", color: Theme.warn)
+                Button("Cancel") { model.cancelIDCard() }.buttonStyle(GlassButton())
+            }
+            Button("Clear") { model.batch.clear() }.buttonStyle(GlassButton()).disabled(model.batch.pages.isEmpty)
+            Button {
+                Task { await model.scan() }
+            } label: {
+                HStack(spacing: 6) {
+                    if model.status == .scanning { ProgressView().controlSize(.small).tint(.white) }
+                    Text(model.status == .needsBack ? "Scan back side" : "Scan")
+                }.padding(.horizontal, 14)
+            }
+            .buttonStyle(GlassButton(prominent: true)).keyboardShortcut(.return, modifiers: .command)
+            .disabled(model.status == .scanning)
+            Button("Finish…") { showFinish = true }
+                .buttonStyle(GlassButton(white: true)).disabled(model.batch.pages.isEmpty)
+        }
+        .padding(.horizontal, 18).frame(height: 78)
+        .background(Color.black.opacity(0.25))
+        .overlay(alignment: .top) { Rectangle().fill(Theme.line).frame(height: 1) }
+    }
+}
+
+struct PillToggle: ToggleStyle {
+    func makeBody(configuration c: Configuration) -> some View {
+        Button { c.isOn.toggle() } label: {
+            HStack(spacing: 8) {
+                ZStack(alignment: c.isOn ? .trailing : .leading) {
+                    Capsule().fill(c.isOn ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(Theme.glass2)).frame(width: 34, height: 20)
+                    Circle().fill(.white).frame(width: 16, height: 16).padding(.horizontal, 2)
+                }
+                c.label
+            }
+        }.buttonStyle(.plain).animation(.easeInOut(duration: 0.15), value: c.isOn)
+    }
+}
+
+/// Segmented profile control with a gradient highlight that glides between pills.
+struct ProfilePills: View {
+    @Environment(AppModel.self) private var model
+    @Namespace private var glide
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(model.allProfiles) { p in
+                let on = p.id == model.profileID
+                Text(p.name)
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundStyle(on ? Color.white : Theme.muted)
+                    .padding(.horizontal, 13).padding(.vertical, 6)
+                    .background {
+                        if on { Capsule().fill(Theme.accent).matchedGeometryEffect(id: "glide", in: glide).shadow(color: Theme.purple.opacity(0.5), radius: 8) }
+                    }
+                    .contentShape(Capsule())
+                    .onTapGesture { withAnimation(.spring(duration: 0.3)) { model.select(profile: p.id) } }
+            }
+        }
+        .padding(3).glass(20)
+    }
+}
+
+/// Feed slot, hint, scan bed with laser sweep, and the ID flip overlay.
+struct Stage: View {
+    @Environment(AppModel.self) private var model
+    @State private var sweep = false
+
+    var body: some View {
+        let scanning = model.status == .scanning
+        VStack(spacing: 18) {
+            // feed slot
+            Capsule().fill(Color.black.opacity(0.6)).frame(width: 300, height: 10)
+                .overlay(Capsule().stroke(Theme.cyan.opacity(0.7), lineWidth: 1))
+                .shadow(color: Theme.cyan.opacity(0.6), radius: 14)
+            Text(hint).font(.system(size: 14)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
+            ZStack {
+                RoundedRectangle(cornerRadius: 16).fill(Color.white.opacity(0.04))
+                RoundedRectangle(cornerRadius: 16).stroke(Theme.line, lineWidth: 1)
+                Brackets()
+                if scanning {
+                    GeometryReader { g in
+                        Rectangle().fill(LinearGradient(colors: [.clear, Theme.cyan, .clear], startPoint: .top, endPoint: .bottom))
+                            .frame(height: 36)
+                            .shadow(color: Theme.cyan, radius: 12)
+                            .offset(y: sweep ? g.size.height - 36 : 0)
+                    }.clipShape(RoundedRectangle(cornerRadius: 16))
+                    .onAppear { withAnimation(.easeInOut(duration: 1.1).repeatForever(autoreverses: true)) { sweep = true } }
+                    .onDisappear { sweep = false }
+                } else if let last = model.batch.pages.last {
+                    LastPreview(page: last).padding(18)
+                }
+                if model.status == .needsBack { flip }
+            }
+            .frame(maxWidth: 360, maxHeight: 420)
+            .overlay(alignment: .bottom) {
+                Chip(text: scanning ? "Scanning…" : model.status == .needsBack ? "Flip the card" : "Ready", color: scanning ? Theme.cyan : model.status == .needsBack ? Theme.warn : Theme.ok)
+                    .offset(y: 14)
+            }
+            .padding(.bottom, 14)
+        }
+        .padding(28).frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    var hint: String {
+        switch model.status {
+        case .scanning: "Scanning…"
+        case .needsBack: "Flip the card and feed the back side"
+        case .idle: "Feed a page into the slot, or press Scan"
+        }
+    }
+
+    var flip: some View {
+        VStack(spacing: 10) {
+            Image(systemName: "arrow.triangle.2.circlepath").font(.system(size: 34)).foregroundStyle(Theme.warn)
+            Text("Flip the card").font(.system(size: 16, weight: .bold))
+            Text("Then scan the back side").font(.system(size: 12)).foregroundStyle(Theme.muted)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.black.opacity(0.7), in: RoundedRectangle(cornerRadius: 16))
+    }
+}
+
+struct Brackets: View {
+    var body: some View {
+        GeometryReader { g in
+            let l: CGFloat = 20, inset: CGFloat = 10
+            Path { p in
+                for (x, y, dx, dy) in [(inset, inset, 1.0, 1.0), (g.size.width - inset, inset, -1.0, 1.0),
+                                       (inset, g.size.height - inset, 1.0, -1.0), (g.size.width - inset, g.size.height - inset, -1.0, -1.0)] as [(CGFloat, CGFloat, CGFloat, CGFloat)] {
+                    p.move(to: CGPoint(x: x + dx * l, y: y)); p.addLine(to: CGPoint(x: x, y: y)); p.addLine(to: CGPoint(x: x, y: y + dy * l))
+                }
+            }.stroke(Theme.cyan.opacity(0.8), style: StrokeStyle(lineWidth: 2, lineCap: .round))
+        }
+    }
+}
+
+struct LastPreview: View {
+    let page: Page
+    @State private var image: NSImage?
+    var body: some View {
+        Group {
+            if let image { Image(nsImage: image).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 6)).shadow(color: .black.opacity(0.5), radius: 10, y: 4) }
+            else { Color.clear }
+        }
+        .task(id: page.id) { let p = page; image = await Task.detached { Thumb.thumbnail(p) }.value }
     }
 }
 
@@ -67,7 +218,7 @@ struct ErrorBanner: View {
             Text(text); Spacer()
             if retry { Button("Retry") { Task { await model.scan() } } }
             Button("Dismiss") { model.error = nil }
-        }.padding(8).background(.red.opacity(0.18))
+        }.font(.system(size: 13)).padding(.horizontal, 18).padding(.vertical, 8).background(Theme.danger.opacity(0.25))
     }
 }
 
@@ -78,24 +229,29 @@ struct RestoreBar: View {
             Text("Restore \(model.restorable) unsaved pages?"); Spacer()
             Button("Restore") { model.restore() }
             Button("Discard") { model.discardRestorable() }
-        }.padding(8).background(.yellow.opacity(0.2))
+        }.font(.system(size: 13)).padding(.horizontal, 18).padding(.vertical, 8).background(Theme.warn.opacity(0.22))
     }
 }
 
 struct MenuBarView: View {
     @Environment(AppModel.self) private var model
     var body: some View {
-        ForEach(model.allProfiles) { p in
-            Button("Quick scan: \(p.name)") { model.select(profile: p.id); Task { await model.scan() } }
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Quick scan").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.muted)
+            ForEach(model.allProfiles) { p in
+                Button { model.select(profile: p.id); Task { await model.scan() } } label: {
+                    HStack { Text(p.name); Spacer(); Image(systemName: "scanner") }.frame(maxWidth: .infinity)
+                }.buttonStyle(GlassButton())
+            }
+            Rectangle().fill(Theme.line).frame(height: 1)
+            HStack { Text("Batch"); Chip(text: "\(model.batch.pages.count) pages") }
+            Button("Finish batch as PDF…") {
+                Task { await model.finish(name: "Scan \(Date.now.formatted(date: .numeric, time: .shortened))".replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "."),
+                                          folder: Exporter.defaultFolder, options: ExportOptions()) }
+            }.buttonStyle(GlassButton(white: true)).disabled(model.batch.pages.isEmpty)
+            Button("Quit") { NSApplication.shared.terminate(nil) }.buttonStyle(.plain).foregroundStyle(Theme.muted)
         }
-        Divider()
-        Text("Batch: \(model.batch.pages.count) pages")
-        Button("Finish batch as PDF…") {
-            Task { await model.finish(name: "Scan \(Date.now.formatted(date: .numeric, time: .shortened))".replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "."),
-                                      folder: Exporter.defaultFolder, options: ExportOptions()) }
-        }.disabled(model.batch.pages.isEmpty)
-        Divider()
-        Button("Quit") { NSApplication.shared.terminate(nil) }
+        .padding(14).frame(width: 240).themedSurface()
     }
 }
 

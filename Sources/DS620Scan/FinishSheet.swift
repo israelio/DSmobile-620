@@ -26,7 +26,7 @@ struct FinishSheet: View {
             LabeledContent("Estimated size", value: estimate)
             HStack {
                 Spacer()
-                Button("Cancel") { dismiss() }
+                Button("Cancel") { dismiss() }.buttonStyle(GlassButton())
                 Button("Save") {
                     writing = true
                     Task {
@@ -34,10 +34,10 @@ struct FinishSheet: View {
                         writing = false
                         if !urls.isEmpty { NSWorkspace.shared.activateFileViewerSelecting(urls); dismiss() }
                     }
-                }.keyboardShortcut(.defaultAction).disabled(writing || name.isEmpty)
+                }.buttonStyle(GlassButton(prominent: true)).keyboardShortcut(.defaultAction).disabled(writing || name.isEmpty)
             }
         }
-        .padding().frame(width: 460)
+        .formStyle(.columns).padding(20).frame(width: 460).themedSurface()
         .task(id: format) { await updateEstimate() }
     }
 

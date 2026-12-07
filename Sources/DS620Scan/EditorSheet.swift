@@ -27,11 +27,11 @@ struct EditorSheet: View {
                         model.rescanTarget = current
                         Task { await model.scan() ; if let new = model.batch.pages.indices.contains(i) ? model.batch.pages[i].id : nil { current = new } }
                     }.disabled(model.status == .scanning)
-                    Button("Delete", role: .destructive) { delete(at: i) }
-                    Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
+                    Button("Delete", role: .destructive) { delete(at: i) }.foregroundStyle(Theme.danger)
+                    Button("Done") { dismiss() }.buttonStyle(GlassButton(prominent: true)).keyboardShortcut(.defaultAction)
                 }
             } else { Text("No page"); Button("Close") { dismiss() } }
-        }.padding()
+        }.padding(20).frame(minWidth: 560).themedSurface()
     }
 
     private func step(_ d: Int) {

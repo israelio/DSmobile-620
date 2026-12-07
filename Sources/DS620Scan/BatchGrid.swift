@@ -4,19 +4,31 @@ import UniformTypeIdentifiers
 
 struct BatchGrid: View {
     @Environment(AppModel.self) private var model
-    let search: String
+    @Binding var search: String
     let onOpen: (UUID) -> Void
     @State private var texts: [UUID: String] = [:]
 
     var body: some View {
         let b = model.batch
-        VStack(spacing: 0) {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Batch").font(.system(size: 16, weight: .bold))
+                Chip(text: "\(b.pages.count) page\(b.pages.count == 1 ? "" : "s")")
+                Spacer()
+                Text(sizeText).font(.system(size: 11)).foregroundStyle(Theme.muted)
+            }
             toolbar
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass").foregroundStyle(Theme.muted)
+                TextField("Search text in pages", text: $search).textFieldStyle(.plain)
+            }
+            .font(.system(size: 12.5)).padding(.horizontal, 10).padding(.vertical, 7).glass(10)
             ScrollView {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 110), spacing: 12)], spacing: 12) {
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
                     ForEach(Array(b.pages.enumerated()), id: \.element.id) { i, p in
                         Thumb(page: p, number: i + 1, selected: b.selection.contains(p.id),
-                              dim: !search.isEmpty && !(texts[p.id]?.localizedCaseInsensitiveContains(search) ?? false))
+                              dim: !search.isEmpty && !(texts[p.id]?.localizedCaseInsensitiveContains(search) ?? false),
+                              onRotate: { b.rotate([p.id], by: $0) }, onDelete: { b.delete([p.id]) })
                             .onTapGesture(count: 2) { onOpen(p.id) }
                             .onTapGesture {
                                 let f = NSEvent.modifierFlags
@@ -29,10 +41,22 @@ struct BatchGrid: View {
                                 return true
                             }
                     }
-                }.padding(12)
+                }.padding(.bottom, 8)
             }
-            .overlay { if b.pages.isEmpty { Text("Feed paper and press Scan").foregroundStyle(.secondary) } }
+            .overlay {
+                if b.pages.isEmpty {
+                    VStack(spacing: 6) {
+                        Image(systemName: "doc.on.doc").font(.system(size: 26)).foregroundStyle(Theme.muted)
+                        Text("No pages yet").font(.system(size: 13, weight: .semibold))
+                        Text("Feed paper and press Scan").font(.system(size: 12)).foregroundStyle(Theme.muted)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 160)
+                    .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Theme.line, style: StrokeStyle(lineWidth: 1.5, dash: [6, 5])))
+                    .padding(.top, 4).frame(maxHeight: .infinity, alignment: .top)
+                }
+            }
         }
+        .padding(16)
         .task(id: search) {
             guard !search.isEmpty else { return }
             for p in model.batch.pages where texts[p.id] == nil {
@@ -42,44 +66,82 @@ struct BatchGrid: View {
         }
     }
 
+    /// Rough size from raw pixels at JPEG-ish compression.
+    var sizeText: String {
+        let px = model.batch.pages.reduce(0) { $0 + $1.raw.width * $1.raw.height }
+        return "≈ " + ByteCountFormatter.string(fromByteCount: Int64(Double(px) * 0.25), countStyle: .file)
+    }
+
     var toolbar: some View {
         let b = model.batch
-        return HStack {
+        return HStack(spacing: 6) {
             Button { b.rotate(by: -90) } label: { Image(systemName: "rotate.left") }.help("Rotate left")
             Button { b.rotate(by: 90) } label: { Image(systemName: "rotate.right") }.help("Rotate right")
             Button { b.move(by: -1) } label: { Image(systemName: "arrow.left") }.help("Move earlier")
             Button { b.move(by: 1) } label: { Image(systemName: "arrow.right") }.help("Move later")
             Button { b.duplicate() } label: { Image(systemName: "plus.square.on.square") }.help("Duplicate")
             Button { b.delete() } label: { Image(systemName: "trash") }.help("Delete").keyboardShortcut(.delete, modifiers: [])
-            Divider().frame(height: 16)
-            Button(b.selection.count == b.pages.count && !b.pages.isEmpty ? "Select none" : "Select all") { b.selectAll() }
-                .keyboardShortcut("a", modifiers: .command)
-            Button { b.undo() } label: { Label("Undo", systemImage: "arrow.uturn.backward") }.disabled(!b.canUndo)
+            Button { b.undo() } label: { Image(systemName: "arrow.uturn.backward") }.help("Undo").disabled(!b.canUndo)
             Spacer()
-            if !b.selection.isEmpty { Text("\(b.selection.count) selected").foregroundStyle(.secondary) }
+            Button(b.selection.count == b.pages.count && !b.pages.isEmpty ? "None" : "All") { b.selectAll() }
+                .keyboardShortcut("a", modifiers: .command)
+                .font(.system(size: 12, weight: .semibold))
         }
-        .disabled(b.pages.isEmpty).padding(.horizontal, 10).padding(.vertical, 6)
+        .buttonStyle(IconButton())
+        .disabled(b.pages.isEmpty)
     }
 }
 
 struct Thumb: View {
     let page: Page; let number: Int; let selected: Bool; let dim: Bool
+    var onRotate: (Int) -> Void = { _ in }
+    var onDelete: () -> Void = {}
     @State private var image: NSImage?
+    @State private var hover = false
+
     var body: some View {
-        VStack(spacing: 4) {
+        VStack(spacing: 6) {
             ZStack {
-                RoundedRectangle(cornerRadius: 6).fill(.white)
-                if let image { Image(nsImage: image).resizable().scaledToFit().padding(3) }
+                RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(0.06))
+                if let image { Image(nsImage: image).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 4)).padding(8) }
             }
-            .frame(height: 130).shadow(radius: 1)
-            .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.accentColor, lineWidth: selected ? 3 : 0))
-            Text("\(number)").font(.caption).foregroundStyle(.secondary)
+            .frame(height: 140)
+            .overlay(alignment: .top) {
+                if hover {
+                    HStack(spacing: 4) {
+                        mini("↺") { onRotate(-90) }; mini("↻") { onRotate(90) }; Spacer(); mini("✕", danger: true) { onDelete() }
+                    }.padding(6)
+                }
+            }
+            .overlay(alignment: .topLeading) {
+                if selected { Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.cyan).padding(6).opacity(hover ? 0 : 1) }
+            }
+            .overlay(RoundedRectangle(cornerRadius: 8).stroke(selected ? Theme.cyan : Theme.line, lineWidth: selected ? 2 : 1))
+            .shadow(color: selected ? Theme.cyan.opacity(0.35) : .clear, radius: 8)
+            HStack {
+                Text("Page \(number)").font(.system(size: 12, weight: .semibold))
+                Spacer()
+                Text(label).font(.system(size: 11)).foregroundStyle(Theme.muted)
+            }
         }
+        .padding(8).glass(12, fill: selected ? Theme.glass2 : Theme.glass)
         .opacity(dim ? 0.25 : 1)
+        .onHover { hover = $0 }
         .task(id: "\(page.id)-\(page.rotation)-\(page.settings)") {
             let p = page
             image = await Task.detached { Self.thumbnail(p) }.value
         }
+    }
+
+    var label: String {
+        switch page.kind { case .document: "Document"; case .receipt: "Receipt"; case .photo: "Photo"; case .idCard: "ID card" }
+    }
+
+    func mini(_ s: String, danger: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(s).font(.system(size: 12, weight: .bold)).frame(width: 22, height: 22)
+                .background(danger ? Theme.danger.opacity(0.9) : Color.black.opacity(0.6), in: Circle())
+        }.buttonStyle(.plain)
     }
 
     nonisolated static func thumbnail(_ p: Page) -> NSImage {

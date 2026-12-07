@@ -9,10 +9,12 @@ struct DS620ScanApp: App {
 
     var body: some Scene {
         WindowGroup("DS620 Scan") {
-            MainView().environment(model).frame(minWidth: 560, minHeight: 520)
+            MainView().environment(model).frame(minWidth: 900, minHeight: 600)
         }
-        .defaultSize(width: 640, height: 640)
+        .defaultSize(width: 1040, height: 700)
+        .windowStyle(.hiddenTitleBar)
         MenuBarExtra("DS620", systemImage: "scanner") { MenuBarView().environment(model) }
+            .menuBarExtraStyle(.window)
     }
 }
 
