@@ -49,8 +49,6 @@ A stable identity keeps macOS privacy grants between rebuilds.
 | `Sources/DS620Scan` | SwiftUI app |
 | `helper/` | x86_64 TWAIN helper |
 | `scripts/` | Build scripts |
-| `spike/` | Early hardware probes |
-| `docs/` | Design specs and plans |
 | `Tests/` | `ScanCoreTests` |
 
 ## Status
