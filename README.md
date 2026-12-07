@@ -3,6 +3,8 @@
 A native macOS (Apple silicon) scanning app for the **Brother DSmobile 620** (USB `04f9:60e0`).
 It replaces Brother's Intel-only capture software with a SwiftUI app: scan, tidy, reorder and export, all in one window.
 
+![DS620 Scan](images/app.png)
+
 ## How it works
 
 Brother only ships an Intel TWAIN driver (`DS-620.ds`). The app is arm64 and talks to the scanner through a small
