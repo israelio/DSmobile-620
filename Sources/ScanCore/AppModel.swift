@@ -143,7 +143,7 @@ public final class AppModel {
             if let front = idFront {
                 idFront = nil; status = .idle
                 let merged = settings.idRealSize
-                    ? ImagePipeline.mergeOnA4(front: front, back: img, dpi: settings.dpi)
+                    ? ImagePipeline.mergeOnPage(front: front, back: img, dpi: settings.dpi, paper: settings.idPaper)
                     : ImagePipeline.mergeTwoSided(front: front, back: img)
                 batch.append(Page(raw: merged, kind: .idCard, settings: settings))
             } else {

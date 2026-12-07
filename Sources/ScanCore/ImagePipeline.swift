@@ -107,10 +107,10 @@ public enum ImagePipeline {
         return ctx.makeImage() ?? front
     }
 
-    /// ID card at true size: front above back, centered on an A4 page at `dpi`, with no scaling,
+    /// ID card at true size: front above back, centered on an A4 or Letter page at `dpi`, with no scaling,
     /// so exporting at the same dpi prints each side at its physical size.
-    public static func mergeOnA4(front: CGImage, back: CGImage, dpi: Int) -> CGImage {
-        let w = Int((210.0 / 25.4 * Double(dpi)).rounded()), h = Int((297.0 / 25.4 * Double(dpi)).rounded())
+    public static func mergeOnPage(front: CGImage, back: CGImage, dpi: Int, paper: IDPaper = .a4) -> CGImage {
+        let w = Int((paper.mm.w / 25.4 * Double(dpi)).rounded()), h = Int((paper.mm.h / 25.4 * Double(dpi)).rounded())
         let gap = Int((10.0 / 25.4 * Double(dpi)).rounded())
         let total = front.height + back.height + gap
         // Larger than the page: fall back to the tight sheet rather than clipping.

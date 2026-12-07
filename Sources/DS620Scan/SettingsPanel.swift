@@ -76,7 +76,10 @@ struct SettingsPanel: View {
             Toggle("Auto-crop", isOn: s.autoCrop); Toggle("Deskew", isOn: s.deskew)
             Toggle("Skip blank pages", isOn: s.skipBlank).disabled(s.wrappedValue.bothSides); Toggle("OCR (searchable PDF)", isOn: s.ocr)
             if model.profile.kind == .idCard {
-                Toggle("ID real size on A4", isOn: s.idRealSize).help("Place front and back at true size on an A4 page. Save at the scan dpi.")
+                Toggle("ID real size on page", isOn: s.idRealSize).help("Place front and back at true size on a page. Save at the scan dpi.")
+                if s.wrappedValue.idRealSize {
+                    Picker("Page", selection: s.idPaper) { ForEach(IDPaper.allCases, id: \.self) { Text($0.title).tag($0) } }.pickerStyle(.segmented)
+                }
             }
             Toggle("Both sides (manual flip)", isOn: s.bothSides).help("Scan fronts, flip the stack, scan backs")
             HStack {

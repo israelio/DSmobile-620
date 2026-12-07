@@ -3,6 +3,13 @@ import Foundation
 public enum ColorMode: String, Codable, CaseIterable, Sendable { case color, gray, bw }
 /// Ink colour to remove (form dropout): the page is read through that colour channel so the ink turns white.
 public enum Dropout: String, Codable, CaseIterable, Sendable { case none, red, green, blue }
+/// Sheet the real-size ID card scan is laid out on.
+public enum IDPaper: String, Codable, CaseIterable, Sendable {
+    case a4, letter
+    public var title: String { self == .a4 ? "A4" : "Letter" }
+    /// Width and height in millimetres.
+    public var mm: (w: Double, h: Double) { self == .a4 ? (210, 297) : (215.9, 279.4) }
+}
 public enum InvertMode: String, Codable, CaseIterable, Sendable { case blackOnWhite, whiteOnBlack }
 public enum LengthUnit: String, Codable, CaseIterable, Sendable {
     case inch, mm, cm
@@ -59,8 +66,9 @@ public struct ScanSettings: Codable, Equatable, Sendable {
     public var skipBlank = true
     /// Scan the fronts, then the backs (stack flipped), and interleave them.
     public var bothSides = false
-    /// ID card scans: place front and back at true size on an A4 page instead of a tight sheet.
+    /// ID card scans: place front and back at true size on an A4 or Letter page instead of a tight sheet.
     public var idRealSize = false
+    public var idPaper: IDPaper = .a4
 
     public init() {}
 
@@ -72,7 +80,7 @@ public struct ScanSettings: Codable, Equatable, Sendable {
         get(.dpi, &dpi); get(.invert, &invert); get(.dropout, &dropout); get(.pageSize, &pageSize); get(.unit, &unit)
         get(.landscape, &landscape); get(.xOffset, &xOffset); get(.yOffset, &yOffset); get(.rotation, &rotation)
         get(.mirror, &mirror); get(.timeoutSeconds, &timeoutSeconds); get(.autoCrop, &autoCrop); get(.deskew, &deskew)
-        get(.ocr, &ocr); get(.skipBlank, &skipBlank); get(.bothSides, &bothSides); get(.idRealSize, &idRealSize)
+        get(.ocr, &ocr); get(.skipBlank, &skipBlank); get(.bothSides, &bothSides); get(.idRealSize, &idRealSize); get(.idPaper, &idPaper)
     }
 
     /// The scanner's optical range is 72...600 dpi.
