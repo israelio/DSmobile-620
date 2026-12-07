@@ -60,3 +60,7 @@ business card, multi-sheet feeds and auto-scan. A native DriverKit engine is blo
 user-client entitlement.
 
 Not affiliated with Brother. "Brother" and "DSmobile" are trademarks of their owners.
+
+## License
+
+[MIT](LICENSE)
