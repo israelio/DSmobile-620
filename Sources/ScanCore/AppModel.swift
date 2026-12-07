@@ -27,6 +27,10 @@ public final class AppModel {
     private var idFront: CGImage?
     /// Page being rescanned (set by the editor).
     public var rescanTarget: UUID?
+    /// PDFs imported into the current batch, in order. Cleared with the batch.
+    public private(set) var importedPDFs: [URL] = []
+    /// The one PDF the batch grew from; nil with zero or several imports, so Replace is only offered when unambiguous.
+    public var sourcePDF: URL? { importedPDFs.count == 1 ? importedPDFs[0] : nil }
 
     public init(engine: ScanEngine, profiles: ProfileStore, autosave: BatchStore = BatchStore()) {
         self.engine = engine; self.profiles = profiles; self.autosave = autosave
@@ -127,6 +131,19 @@ public final class AppModel {
 
     public func cancelIDCard() { idFront = nil; status = .idle }
 
+    // MARK: import
+
+    /// Rasterizes a PDF and appends its pages. On failure sets `error` and leaves the batch alone.
+    public func importPDF(_ url: URL) async {
+        do {
+            let images = try await Task.detached { try PDFImporter.images(from: url) }.value
+            for img in images { batch.append(Page(raw: img, kind: .document, settings: settings)) }
+            importedPDFs.append(url); error = nil
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
     // MARK: export
 
     /// Renders every page and writes it. The batch is cleared only after the write succeeds.
@@ -151,7 +168,7 @@ public final class AppModel {
 
     private func persist() {
         let pages = batch.pages
-        if pages.isEmpty { autosave.clear() } else { try? autosave.save(pages) }
+        if pages.isEmpty { importedPDFs = []; autosave.clear() } else { try? autosave.save(pages) }
     }
 
     public func restore() { batch.load(autosave.restore()); restorable = 0 }

@@ -49,3 +49,61 @@ final class PDFImportTests: XCTestCase {
         XCTAssertThrowsError(try PDFImporter.images(from: empty))
     }
 }
+
+@MainActor
+final class PDFImportModelTests: XCTestCase {
+    var dir: URL!
+    override func setUpWithError() throws {
+        dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    }
+    override func tearDown() { try? FileManager.default.removeItem(at: dir) }
+
+    func model() -> AppModel {
+        AppModel(engine: FakeEngine(pages: []), profiles: ProfileStore(url: dir.appendingPathComponent("p.json")),
+                 autosave: BatchStore(dir: dir.appendingPathComponent("auto")))
+    }
+
+    func pdf(_ name: String) throws -> URL {
+        try Exporter.export([TestImages.solid(300, 600), TestImages.solid(600, 300)], name: name, to: dir,
+                            options: ExportOptions(format: .pdf, dpi: 300))[0]
+    }
+
+    func testImportAppendsDocumentPagesAndTracksSource() async throws {
+        let m = model(); let url = try pdf("a")
+        await m.importPDF(url)
+        XCTAssertEqual(m.batch.pages.count, 2)
+        XCTAssertTrue(m.batch.pages.allSatisfy { $0.kind == .document })
+        XCTAssertEqual(m.sourcePDF, url)
+        XCTAssertNil(m.error)
+    }
+
+    func testScanAfterImportKeepsSource() async throws {
+        let m = model(); let url = try pdf("a")
+        await m.importPDF(url)
+        m.batch.append(TestImages.page())
+        XCTAssertEqual(m.sourcePDF, url)
+    }
+
+    func testTwoImportsHaveNoSource() async throws {
+        let m = model()
+        await m.importPDF(try pdf("a")); await m.importPDF(try pdf("b"))
+        XCTAssertEqual(m.batch.pages.count, 4)
+        XCTAssertNil(m.sourcePDF)
+    }
+
+    func testClearForgetsSource() async throws {
+        let m = model()
+        await m.importPDF(try pdf("a"))
+        m.batch.clear()
+        XCTAssertNil(m.sourcePDF)
+    }
+
+    func testBadPDFSetsErrorAndAddsNothing() async throws {
+        let m = model(); let bad = dir.appendingPathComponent("bad.pdf")
+        try Data("x".utf8).write(to: bad)
+        await m.importPDF(bad)
+        XCTAssertEqual(m.batch.pages.count, 0)
+        XCTAssertNotNil(m.error); XCTAssertNil(m.sourcePDF)
+    }
+}
