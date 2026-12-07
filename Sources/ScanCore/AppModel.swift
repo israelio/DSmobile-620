@@ -1,0 +1,129 @@
+import CoreGraphics
+import Foundation
+import Observation
+
+public enum ScanStatus: Equatable { case idle, scanning, needsBack }
+
+@Observable
+@MainActor
+public final class AppModel {
+    public let batch = Batch()
+    public var settings = ScanSettings()
+    public private(set) var profiles: ProfileStore
+    public var profileID: UUID = Profile.builtIns[0].id
+    public private(set) var status: ScanStatus = .idle
+    public var error: String?
+    public var lastError: ScanError?
+    public var restorable = 0
+
+    private var engine: ScanEngine
+    private let autosave: BatchStore
+    private var idFront: CGImage?
+    /// Page being rescanned (set by the editor).
+    public var rescanTarget: UUID?
+
+    public init(engine: ScanEngine, profiles: ProfileStore, autosave: BatchStore = BatchStore()) {
+        self.engine = engine; self.profiles = profiles; self.autosave = autosave
+        allProfiles = profiles.profiles
+        restorable = autosave.restore().count
+        batch.onChange = { [weak self] in self?.persist() }
+    }
+
+    public var profile: Profile { allProfiles.first { $0.id == profileID } ?? Profile.builtIns[0] }
+    /// Built-ins plus user profiles (refreshed after add/remove so views update).
+    public private(set) var allProfiles: [Profile] = []
+
+    public func setEngine(_ e: ScanEngine) { engine = e }
+
+    public func select(profile id: UUID) {
+        profileID = id
+        if let p = allProfiles.first(where: { $0.id == id }) { settings = p.settings }
+    }
+
+    public func saveProfile(named name: String) {
+        let p = profiles.add(name: name, kind: profile.kind, settings: settings)
+        allProfiles = profiles.profiles; profileID = p.id
+    }
+
+    public func deleteCurrentProfile() {
+        profiles.remove(id: profileID); allProfiles = profiles.profiles; select(profile: Profile.builtIns[0].id)
+    }
+
+    public func resetSettings() { settings = profile.settings }
+
+    public func deviceInfo() async -> DeviceInfo? { try? await engine.deviceInfo() }
+
+    public func calibrate() async {
+        do { try await engine.calibrate() } catch { self.error = error.localizedDescription }
+    }
+
+    // MARK: scanning
+
+    /// One feed of paper. Appends pages (or the rescan replacement) to the batch.
+    public func scan() async {
+        guard status != .scanning else { return }
+        let prior = status
+        status = .scanning; error = nil; lastError = nil
+        defer { if status == .scanning { status = prior == .needsBack ? .needsBack : .idle } }
+        do {
+            let images = try await engine.scan(settings)
+            for img in images { ingest(img) }
+        } catch let e as ScanError {
+            lastError = e; error = e.errorDescription
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
+    private func ingest(_ raw: CGImage) {
+        var img = raw
+        if settings.autoCrop { img = ImagePipeline.autoCrop(img) }
+        if let target = rescanTarget {
+            rescanTarget = nil
+            batch.replace(id: target, with: img); status = .idle; return
+        }
+        if settings.skipBlank && ImagePipeline.isBlank(img) { return }
+        if profile.kind == .idCard {
+            if let front = idFront {
+                idFront = nil; status = .idle
+                batch.append(Page(raw: ImagePipeline.mergeTwoSided(front: front, back: img), kind: .idCard, settings: settings))
+            } else {
+                idFront = img; status = .needsBack
+            }
+        } else {
+            batch.append(Page(raw: img, kind: profile.kind, settings: settings))
+        }
+    }
+
+    public func cancelIDCard() { idFront = nil; status = .idle }
+
+    // MARK: export
+
+    /// Renders every page and writes it. The batch is cleared only after the write succeeds.
+    @discardableResult
+    public func finish(name: String, folder: URL, options: ExportOptions) async -> [URL] {
+        let pages = batch.pages
+        let dpi = options.dpi
+        do {
+            let urls = try await Task.detached {
+                var o = options; o.dpi = dpi
+                return try Exporter.export(pages.map(ImagePipeline.render), name: name, to: folder, options: o)
+            }.value
+            batch.clear(); autosave.clear(); error = nil
+            return urls
+        } catch {
+            self.error = error.localizedDescription
+            return []
+        }
+    }
+
+    // MARK: autosave
+
+    private func persist() {
+        let pages = batch.pages
+        if pages.isEmpty { autosave.clear() } else { try? autosave.save(pages) }
+    }
+
+    public func restore() { batch.load(autosave.restore()); restorable = 0 }
+    public func discardRestorable() { autosave.clear(); restorable = 0 }
+}
