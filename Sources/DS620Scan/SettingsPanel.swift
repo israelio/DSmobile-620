@@ -86,6 +86,12 @@ struct SettingsPanel: View {
         }
     }
 
+    /// Length field stored in inches, shown in the chosen unit.
+    private func field(_ label: String, unit: LengthUnit, _ get: @escaping () -> Double, _ set: @escaping (Double) -> Void, off: Bool) -> some View {
+        let k = unit.perInch
+        return TextField(label, value: Binding(get: { (get() * k * 100).rounded() / 100 }, set: { set($0 / k) }), format: .number).disabled(off)
+    }
+
     func paper(_ s: Binding<ScanSettings>) -> some View {
         let custom = s.wrappedValue.pageSize.id == PageSize.custom.id
         let auto = s.wrappedValue.pageSize.id == PageSize.automatic.id
@@ -93,10 +99,10 @@ struct SettingsPanel: View {
             Picker("Page size", selection: s.pageSize) { ForEach(PageSize.all) { Text($0.name).tag($0) } }
             Picker("Unit", selection: s.unit) { ForEach(LengthUnit.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
             Picker("Orientation", selection: s.landscape) { Text("Portrait").tag(false); Text("Landscape").tag(true) }.disabled(auto)
-            TextField("X offset", value: s.xOffset, format: .number).disabled(auto)
-            TextField("Y offset", value: s.yOffset, format: .number).disabled(auto)
-            TextField("Width", value: Binding(get: { s.wrappedValue.pageSize.width }, set: { s.wrappedValue.pageSize.width = $0 }), format: .number).disabled(!custom)
-            TextField("Length", value: Binding(get: { s.wrappedValue.pageSize.length }, set: { s.wrappedValue.pageSize.length = $0 }), format: .number).disabled(!custom)
+            field("X offset", unit: s.wrappedValue.unit, { s.wrappedValue.xOffset }, { s.wrappedValue.xOffset = $0 }, off: auto)
+            field("Y offset", unit: s.wrappedValue.unit, { s.wrappedValue.yOffset }, { s.wrappedValue.yOffset = $0 }, off: auto)
+            field("Width", unit: s.wrappedValue.unit, { s.wrappedValue.pageSize.width }, { s.wrappedValue.pageSize.width = $0 }, off: !custom)
+            field("Length", unit: s.wrappedValue.unit, { s.wrappedValue.pageSize.length }, { s.wrappedValue.pageSize.length = $0 }, off: !custom)
         }
     }
 
