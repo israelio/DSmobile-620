@@ -10,17 +10,28 @@ struct FinishSheet: View {
     @State private var folder = Exporter.defaultFolder
     @State private var estimate = ""
     @State private var writing = false
+    @State private var replace = false
+
+    private var canReplace: Bool { model.sourcePDF != nil && (format == .pdf || format == .searchablePDF) }
 
     var body: some View {
         Form {
-            TextField("Name", text: $name)
+            if !(replace && canReplace) { TextField("Name", text: $name) }
             Picker("Format", selection: $format) { ForEach(ExportFormat.allCases) { Text($0.title).tag($0) } }
+            if let src = model.sourcePDF, canReplace {
+                Picker("Save", selection: $replace) {
+                    Text("As new file").tag(false)
+                    Text("Replace \(src.lastPathComponent)").tag(true)
+                }.pickerStyle(.radioGroup)
+            }
             if format == .jpeg || format == .pdf {
                 Slider(value: $quality, in: 0.1...1) { Text("Quality") }
             }
-            LabeledContent("Folder") {
-                Text(folder.abbreviatingWithTilde).lineLimit(1).truncationMode(.head)
-                Button("Choose…") { choose() }
+            if !(replace && canReplace) {
+                LabeledContent("Folder") {
+                    Text(folder.abbreviatingWithTilde).lineLimit(1).truncationMode(.head)
+                    Button("Choose…") { choose() }
+                }
             }
             LabeledContent("Pages", value: "\(model.batch.pages.count)")
             LabeledContent("Estimated size", value: estimate)
@@ -30,15 +41,20 @@ struct FinishSheet: View {
                 Button("Save") {
                     writing = true
                     Task {
-                        let urls = await model.finish(name: name, folder: folder, options: ExportOptions(format: format, jpegQuality: quality, dpi: model.settings.dpi))
+                        let urls = await model.finish(name: name, folder: folder, options: ExportOptions(format: format, jpegQuality: quality, dpi: model.settings.dpi),
+                                                      replacing: replace && canReplace ? model.sourcePDF : nil)
                         writing = false
                         if !urls.isEmpty { NSWorkspace.shared.activateFileViewerSelecting(urls); dismiss() }
                     }
-                }.buttonStyle(GlassButton(prominent: true)).keyboardShortcut(.defaultAction).disabled(writing || name.isEmpty)
+                }.buttonStyle(GlassButton(prominent: true)).keyboardShortcut(.defaultAction).disabled(writing || (name.isEmpty && !(replace && canReplace)))
             }
         }
         .formStyle(.columns).padding(20).frame(width: 460).themedSurface()
         .task(id: format) { await updateEstimate() }
+        .onAppear {
+            if let src = model.sourcePDF { name = src.deletingPathExtension().lastPathComponent; folder = src.deletingLastPathComponent() }
+        }
+        .onChange(of: format) { if !canReplace { replace = false } }
     }
 
     private func choose() {
