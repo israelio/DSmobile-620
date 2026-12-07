@@ -8,3 +8,8 @@ xcuserdata/
 # compiled spike binaries
 spike/probe
 spike/twspike
+
+# local-only
+design/
+docs/
+spike/
