@@ -15,6 +15,12 @@ public final class AppModel {
     public var error: String?
     public var lastError: ScanError?
     public var restorable = 0
+    /// Scanner state from the status poll (optimistic until the engine says otherwise).
+    public private(set) var deviceOnline = true
+    public private(set) var paperLoaded = false
+    /// Scan automatically when paper is inserted.
+    public var autoScan = false
+    private var pollTask: Task<Void, Never>?
 
     private var engine: ScanEngine
     private let autosave: BatchStore
@@ -56,6 +62,30 @@ public final class AppModel {
     public func calibrate() async {
         do { try await engine.calibrate() } catch { self.error = error.localizedDescription }
     }
+
+    // MARK: device status
+
+    /// One status poll. Skipped while scanning; triggers a scan when paper appears and auto-scan is on.
+    public func refreshStatus() async {
+        guard status != .scanning else { return }
+        guard let st = await engine.status() else { return }
+        guard status != .scanning else { return }       // a scan may have started while we waited
+        let inserted = st.paperLoaded && !paperLoaded
+        deviceOnline = st.online; paperLoaded = st.paperLoaded
+        if inserted && autoScan && st.online { await scan() }
+    }
+
+    public func startStatusPolling(interval: Duration = .seconds(2)) {
+        pollTask?.cancel()
+        pollTask = Task { [weak self] in
+            while !Task.isCancelled {
+                await self?.refreshStatus()
+                try? await Task.sleep(for: interval)
+            }
+        }
+    }
+
+    public func stopStatusPolling() { pollTask?.cancel(); pollTask = nil }
 
     // MARK: scanning
 

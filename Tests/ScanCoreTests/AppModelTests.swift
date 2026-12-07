@@ -93,4 +93,44 @@ final class AppModelTests: XCTestCase {
         m.deleteCurrentProfile()
         XCTAssertEqual(m.profile.kind, Profile.builtIns[0].kind)
     }
+
+    // MARK: status polling
+
+    final class StatusEngine: ScanEngine, @unchecked Sendable {
+        let fake = FakeEngine(pages: [TestImages.text("A")])
+        var next: DeviceStatus? = DeviceStatus(online: true, paperLoaded: false)
+        func scan(_ s: ScanSettings) async throws -> [CGImage] { try await fake.scan(s) }
+        func deviceInfo() async throws -> DeviceInfo { try await fake.deviceInfo() }
+        func calibrate() async throws {}
+        func status() async -> DeviceStatus? { next }
+    }
+
+    func testStatusUpdatesLEDState() async {
+        let e = StatusEngine()
+        let m = AppModel(engine: e, profiles: ProfileStore(url: tmp.appendingPathComponent("p.json")), autosave: BatchStore(dir: tmp.appendingPathComponent("auto")))
+        await m.refreshStatus()
+        XCTAssertTrue(m.deviceOnline); XCTAssertFalse(m.paperLoaded)
+        e.next = DeviceStatus(online: false, paperLoaded: false); await m.refreshStatus()
+        XCTAssertFalse(m.deviceOnline)
+        e.next = DeviceStatus(online: true, paperLoaded: true); await m.refreshStatus()
+        XCTAssertTrue(m.paperLoaded); XCTAssertEqual(m.batch.pages.count, 0)   // autoScan off: no scan
+    }
+
+    func testAutoScanTriggersOnceWhenPaperAppears() async {
+        let e = StatusEngine()
+        let m = AppModel(engine: e, profiles: ProfileStore(url: tmp.appendingPathComponent("p.json")), autosave: BatchStore(dir: tmp.appendingPathComponent("auto")))
+        m.settings.autoCrop = false; m.autoScan = true
+        await m.refreshStatus()
+        e.next = DeviceStatus(online: true, paperLoaded: true)
+        await m.refreshStatus()
+        XCTAssertEqual(m.batch.pages.count, 1); XCTAssertEqual(e.fake.scanCount, 1)
+        await m.refreshStatus()                         // paper still flagged: must not rescan
+        XCTAssertEqual(e.fake.scanCount, 1)
+    }
+
+    func testEnginesWithoutStatusLeaveDefaults() async {
+        let m = model(FakeEngine())
+        await m.refreshStatus()
+        XCTAssertTrue(m.deviceOnline); XCTAssertFalse(m.paperLoaded)
+    }
 }
