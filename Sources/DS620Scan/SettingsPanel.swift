@@ -1,0 +1,89 @@
+import ScanCore
+import SwiftUI
+
+struct SettingsPanel: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var tab = 0
+    @State private var info: DeviceInfo?
+    @State private var newName = ""
+
+    var body: some View {
+        @Bindable var m = model
+        VStack(spacing: 12) {
+            Picker("", selection: $tab) {
+                Text("Image").tag(0); Text("Paper").tag(1); Text("Options").tag(2); Text("Information").tag(3)
+            }.pickerStyle(.segmented).labelsHidden()
+            Group {
+                switch tab {
+                case 0: image($m.settings)
+                case 1: paper($m.settings)
+                case 2: options($m.settings)
+                default: information
+                }
+            }.frame(minHeight: 300, alignment: .top)
+            HStack {
+                Button("Default") { model.resetSettings() }
+                Spacer()
+                Button("OK") { dismiss() }.keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding().frame(width: 460)
+        .onChange(of: model.settings) { _, _ in model.settings.clamp() }
+    }
+
+    func image(_ s: Binding<ScanSettings>) -> some View {
+        Form {
+            Picker("Scan mode", selection: s.mode) { Text("Color").tag(ColorMode.color); Text("Gray").tag(ColorMode.gray); Text("Black & White").tag(ColorMode.bw) }
+            Slider(value: Binding(get: { Double(s.wrappedValue.brightness) }, set: { s.wrappedValue.brightness = Int($0) }), in: -100...100) { Text("Brightness \(s.wrappedValue.brightness)") }
+            Slider(value: Binding(get: { Double(s.wrappedValue.contrast) }, set: { s.wrappedValue.contrast = Int($0) }), in: -100...100) { Text("Contrast \(s.wrappedValue.contrast)") }
+            Slider(value: Binding(get: { Double(s.wrappedValue.sharpness) }, set: { s.wrappedValue.sharpness = Int($0) }), in: 0...100) { Text("Sharpness \(s.wrappedValue.sharpness)") }
+            HStack {
+                Picker("Resolution", selection: s.dpi) { ForEach(ScanSettings.dpiChoices, id: \.self) { Text("\($0) dpi").tag($0) } }
+                TextField("dpi", value: s.dpi, format: .number).frame(width: 60)
+            }
+            Picker("Invert", selection: s.invert) { Text("Black on White").tag(InvertMode.blackOnWhite); Text("White on Black").tag(InvertMode.whiteOnBlack) }
+            Picker("Page size", selection: s.pageSize) { ForEach(PageSize.all) { Text($0.name).tag($0) } }
+            Toggle("Auto-crop", isOn: s.autoCrop); Toggle("Deskew", isOn: s.deskew)
+            Toggle("Skip blank pages", isOn: s.skipBlank); Toggle("OCR (searchable PDF)", isOn: s.ocr)
+            HStack {
+                Picker("Profile", selection: Binding(get: { model.profileID }, set: { model.select(profile: $0) })) {
+                    ForEach(model.allProfiles) { Text($0.name).tag($0.id) }
+                }
+                Button { newName = "My profile"; model.saveProfile(named: newName) } label: { Image(systemName: "plus") }
+                Button { model.deleteCurrentProfile() } label: { Image(systemName: "minus") }.disabled(model.profile.isBuiltIn)
+            }
+        }
+    }
+
+    func paper(_ s: Binding<ScanSettings>) -> some View {
+        let custom = s.wrappedValue.pageSize.id == PageSize.custom.id
+        let auto = s.wrappedValue.pageSize.id == PageSize.automatic.id
+        return Form {
+            Picker("Page size", selection: s.pageSize) { ForEach(PageSize.all) { Text($0.name).tag($0) } }
+            Picker("Unit", selection: s.unit) { ForEach(LengthUnit.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
+            Picker("Orientation", selection: s.landscape) { Text("Portrait").tag(false); Text("Landscape").tag(true) }.disabled(auto)
+            TextField("X offset", value: s.xOffset, format: .number).disabled(auto)
+            TextField("Y offset", value: s.yOffset, format: .number).disabled(auto)
+            TextField("Width", value: Binding(get: { s.wrappedValue.pageSize.width }, set: { s.wrappedValue.pageSize.width = $0 }), format: .number).disabled(!custom)
+            TextField("Length", value: Binding(get: { s.wrappedValue.pageSize.length }, set: { s.wrappedValue.pageSize.length = $0 }), format: .number).disabled(!custom)
+        }
+    }
+
+    func options(_ s: Binding<ScanSettings>) -> some View {
+        Form {
+            Picker("Rotation", selection: s.rotation) { ForEach([0, 90, 180, 270], id: \.self) { Text($0 == 0 ? "None" : "\($0)°").tag($0) } }
+            Toggle("Mirror", isOn: s.mirror)
+            Stepper("Transport timeout: \(s.wrappedValue.timeoutSeconds) s", value: s.timeoutSeconds, in: 5...300)
+            Button("Calibrate…") { Task { await model.calibrate() } }
+        }
+    }
+
+    var information: some View {
+        Form {
+            LabeledContent("Model", value: info?.model ?? "-"); LabeledContent("Serial", value: info?.serial ?? "-")
+            LabeledContent("Version", value: info?.version ?? "-"); LabeledContent("I/O driver", value: info?.ioDriverVersion ?? "-")
+            LabeledContent("Firmware", value: info?.firmwareVersion ?? "-"); LabeledContent("Language", value: info?.language ?? "-")
+        }.task { info = await model.deviceInfo() }
+    }
+}
