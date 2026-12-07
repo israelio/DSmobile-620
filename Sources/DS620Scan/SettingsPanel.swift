@@ -23,7 +23,7 @@ struct SettingsPanel: View {
                 case 2: options($m.settings)
                 default: information
                 }
-            }.frame(height: 340).formStyle(.columns)
+            }.frame(maxWidth: .infinity).frame(height: 340).formStyle(.columns).scrollIndicators(.hidden)
             templateRow
             HStack {
                 Button("Default") { model.resetSettings() }.buttonStyle(GlassButton())
@@ -66,10 +66,8 @@ struct SettingsPanel: View {
             Slider(value: Binding(get: { Double(s.wrappedValue.brightness) }, set: { s.wrappedValue.brightness = Int($0) }), in: -100...100) { Text("Brightness \(s.wrappedValue.brightness)") }
             Slider(value: Binding(get: { Double(s.wrappedValue.contrast) }, set: { s.wrappedValue.contrast = Int($0) }), in: -100...100) { Text("Contrast \(s.wrappedValue.contrast)") }
             Slider(value: Binding(get: { Double(s.wrappedValue.sharpness) }, set: { s.wrappedValue.sharpness = Int($0) }), in: 0...100) { Text("Sharpness \(s.wrappedValue.sharpness)") }
-            HStack {
-                Picker("Resolution", selection: s.dpi) { ForEach(ScanSettings.dpiChoices, id: \.self) { Text("\($0) dpi").tag($0) } }
-                TextField("dpi", value: s.dpi, format: .number).frame(width: 60)
-            }
+            Picker("Resolution", selection: s.dpi) { ForEach(ScanSettings.dpiChoices, id: \.self) { Text("\($0) dpi").tag($0) } }
+            TextField("Custom dpi", value: s.dpi, format: .number)
             Picker("Drop out colour", selection: s.dropout) {
                 Text("None").tag(Dropout.none); Text("Red").tag(Dropout.red); Text("Green").tag(Dropout.green); Text("Blue").tag(Dropout.blue)
             }
