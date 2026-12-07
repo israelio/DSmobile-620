@@ -16,14 +16,14 @@ struct SettingsPanel: View {
             Picker("", selection: $tab) {
                 Text("Image").tag(0); Text("Paper").tag(1); Text("Options").tag(2); Text("Information").tag(3)
             }.pickerStyle(.segmented).labelsHidden().tint(Theme.purple)
-            Group {
+            ScrollView {
                 switch tab {
                 case 0: image($m.settings)
                 case 1: paper($m.settings)
                 case 2: options($m.settings)
                 default: information
                 }
-            }.frame(minHeight: 300, alignment: .top).formStyle(.columns)
+            }.frame(height: 340).formStyle(.columns)
             templateRow
             HStack {
                 Button("Default") { model.resetSettings() }.buttonStyle(GlassButton())
@@ -77,7 +77,7 @@ struct SettingsPanel: View {
             Picker("Page size", selection: s.pageSize) { ForEach(PageSize.all) { Text($0.name).tag($0) } }
             Toggle("Auto-crop", isOn: s.autoCrop); Toggle("Deskew", isOn: s.deskew)
             Toggle("Skip blank pages", isOn: s.skipBlank).disabled(s.wrappedValue.bothSides); Toggle("OCR (searchable PDF)", isOn: s.ocr)
-            Toggle("Both sides (scan fronts, flip stack, scan backs)", isOn: s.bothSides)
+            Toggle("Both sides (manual flip)", isOn: s.bothSides).help("Scan fronts, flip the stack, scan backs")
             HStack {
                 Button("Apply to selected") { model.batch.applyTone(model.batch.selection, from: model.settings) }
                     .disabled(model.batch.selection.isEmpty)
