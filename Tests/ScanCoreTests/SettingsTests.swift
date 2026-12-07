@@ -7,7 +7,13 @@ final class SettingsTests: XCTestCase {
         s.brightness = 500; s.contrast = -500; s.sharpness = 900; s.dpi = 5000; s.timeoutSeconds = 1; s.rotation = 45
         s.clamp()
         XCTAssertEqual(s.brightness, 100); XCTAssertEqual(s.contrast, -100); XCTAssertEqual(s.sharpness, 100)
-        XCTAssertEqual(s.dpi, 1200); XCTAssertEqual(s.timeoutSeconds, 5); XCTAssertEqual(s.rotation, 0)
+        XCTAssertEqual(s.dpi, 600); XCTAssertEqual(s.timeoutSeconds, 5); XCTAssertEqual(s.rotation, 0)
+    }
+
+    func testDecodesOldSettingsWithoutNewKeys() throws {
+        let json = #"{"mode":"gray","dpi":200}"#.data(using: .utf8)!
+        let s = try JSONDecoder().decode(ScanSettings.self, from: json)
+        XCTAssertEqual(s.mode, .gray); XCTAssertEqual(s.dpi, 200); XCTAssertEqual(s.dropout, .none); XCTAssertFalse(s.bothSides)
     }
 
     func testAutomaticSizeForcesPortraitAndZeroOffsets() {

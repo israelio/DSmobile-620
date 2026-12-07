@@ -45,20 +45,37 @@ final class TwainEngineTests: XCTestCase {
         XCTAssertEqual(imgs[0].width, 40)
         XCTAssertEqual(tempLeftovers(e), 0)
         let req = try lastScanRequest()
-        XCTAssertEqual(req["pixelType"] as? Int, 1)
+        XCTAssertEqual(req["pixelType"] as? Int, 2, "scan colour and neutral; tone is applied by the app")
         XCTAssertEqual(req["dpi"] as? Int, 300)
-        XCTAssertEqual(req["brightness"] as? Int, 500)
-        XCTAssertEqual(req["contrast"] as? Int, -999)
+        XCTAssertEqual(req["brightness"] as? Int, 0)
+        XCTAssertEqual(req["contrast"] as? Int, 0)
         XCTAssertEqual(req["pageSize"] as? String, "a4")
         XCTAssertEqual(req["timeoutSec"] as? Int, 30)
     }
 
-    func testRotationAndMirrorAppliedInApp() async throws {
+    func testScanParamsMapSizesAndFrames() {
+        let dir = URL(fileURLWithPath: "/tmp/x")
+        func params(_ id: String, landscape: Bool = false) -> [String: Any] {
+            var s = ScanSettings(); s.pageSize = PageSize.all.first { $0.id == id }!; s.landscape = landscape
+            return TwainEngine.scanParams(s, outDir: dir)
+        }
+        XCTAssertEqual(params("b5")["pageSize"] as? String, "b5")
+        XCTAssertEqual(params("card")["pageSize"] as? String, "card")
+        XCTAssertNil(params("auto")["pageSize"]); XCTAssertNil(params("auto")["frame"])
+        XCTAssertEqual(params("custom")["frame"] as? [Double], [0, 0, 8.5, 11])
+        XCTAssertEqual(params("p46", landscape: true)["frame"] as? [Double], [0, 0, 6, 4])
+        var s = ScanSettings(); s.dpi = 1200
+        XCTAssertEqual(TwainEngine.scanParams(s, outDir: dir)["dpi"] as? Int, 600)
+    }
+
+    func testRotationAndMirrorAreLeftForRenderTime() async throws {
         try scenario(["scan": "ok", "pages": 1])
         let e = engine(); defer { e.shutdown() }
         var s = ScanSettings(); s.rotation = 90
         let imgs = try await e.scan(s)
-        XCTAssertEqual(imgs[0].width, 20); XCTAssertEqual(imgs[0].height, 40)
+        XCTAssertEqual(imgs[0].width, 40); XCTAssertEqual(imgs[0].height, 20)     // raw stays unrotated
+        let r = ImagePipeline.render(Page(raw: imgs[0], kind: .document, settings: s))
+        XCTAssertEqual(r.width, 20); XCTAssertEqual(r.height, 40)
     }
 
     func testNoPaperMapsAndIsRetryable() async throws {

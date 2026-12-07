@@ -32,7 +32,7 @@ struct SettingsPanel: View {
             }
         }
         .padding(16).frame(width: 440).themedSurface()
-        .onChange(of: model.settings) { _, _ in model.settings.clamp() }
+        .onChange(of: model.settings) { _, _ in model.settings.clamp(); model.applyToneToPreview() }
     }
 
     /// Template picker with save-as-new, update and delete, visible on every tab.
@@ -70,10 +70,19 @@ struct SettingsPanel: View {
                 Picker("Resolution", selection: s.dpi) { ForEach(ScanSettings.dpiChoices, id: \.self) { Text("\($0) dpi").tag($0) } }
                 TextField("dpi", value: s.dpi, format: .number).frame(width: 60)
             }
+            Picker("Drop out colour", selection: s.dropout) {
+                Text("None").tag(Dropout.none); Text("Red").tag(Dropout.red); Text("Green").tag(Dropout.green); Text("Blue").tag(Dropout.blue)
+            }
             Picker("Invert", selection: s.invert) { Text("Black on White").tag(InvertMode.blackOnWhite); Text("White on Black").tag(InvertMode.whiteOnBlack) }
             Picker("Page size", selection: s.pageSize) { ForEach(PageSize.all) { Text($0.name).tag($0) } }
             Toggle("Auto-crop", isOn: s.autoCrop); Toggle("Deskew", isOn: s.deskew)
-            Toggle("Skip blank pages", isOn: s.skipBlank); Toggle("OCR (searchable PDF)", isOn: s.ocr)
+            Toggle("Skip blank pages", isOn: s.skipBlank).disabled(s.wrappedValue.bothSides); Toggle("OCR (searchable PDF)", isOn: s.ocr)
+            Toggle("Both sides (scan fronts, flip stack, scan backs)", isOn: s.bothSides)
+            HStack {
+                Button("Apply to selected") { model.batch.applyTone(model.batch.selection, from: model.settings) }
+                    .disabled(model.batch.selection.isEmpty)
+                Button("Apply to all") { model.batch.applyTone(from: model.settings) }.disabled(model.batch.pages.isEmpty)
+            }
         }
     }
 

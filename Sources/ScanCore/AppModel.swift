@@ -25,6 +25,8 @@ public final class AppModel {
     private var engine: ScanEngine
     private let autosave: BatchStore
     private var idFront: CGImage?
+    /// Manual duplex: number of front pages once the user has started scanning the backs; nil while scanning fronts.
+    public private(set) var backsStart: Int?
     /// Page being rescanned (set by the editor).
     public var rescanTarget: UUID?
     /// PDFs imported into the current batch, in order. Cleared with the batch.
@@ -67,6 +69,15 @@ public final class AppModel {
 
     public func deleteCurrentProfile() {
         profiles.remove(id: profileID); allProfiles = profiles.profiles; select(profile: Profile.builtIns[0].id)
+    }
+
+    /// The page shown in the stage preview, which tone edits in the settings panel apply to.
+    public var previewPage: Page? { batch.pages.last }
+
+    /// Applies the current tone settings to the previewed page so preview and export follow the panel.
+    public func applyToneToPreview() {
+        guard status != .scanning, let p = previewPage else { return }
+        batch.retone(id: p.id, from: settings)
     }
 
     public func resetSettings() { settings = profile.settings }
@@ -126,7 +137,8 @@ public final class AppModel {
             rescanTarget = nil
             batch.replace(id: target, with: img); status = .idle; return
         }
-        if settings.skipBlank && ImagePipeline.isBlank(img) { return }
+        // A blank back is still a back: skipping it would break front/back pairing.
+        if settings.skipBlank && !settings.bothSides && ImagePipeline.isBlank(img) { return }
         if profile.kind == .idCard {
             if let front = idFront {
                 idFront = nil; status = .idle
@@ -137,6 +149,27 @@ public final class AppModel {
         } else {
             batch.append(Page(raw: img, kind: profile.kind, settings: settings))
         }
+    }
+
+    // MARK: manual duplex
+
+    /// Fronts are done: the next scans are the backs of the flipped stack.
+    public func startBacks() {
+        guard settings.bothSides, !batch.pages.isEmpty else { return }
+        backsStart = batch.pages.count; error = nil
+    }
+
+    /// Pairs fronts with backs. Leaves the batch alone and reports when the counts differ.
+    public func finishBacks() {
+        guard let n = backsStart else { return }
+        let backs = batch.pages.count - n
+        if batch.interleaveBacks(frontCount: n) { backsStart = nil; error = nil }
+        else { error = "\(n) fronts but \(backs) backs. Rescan or delete pages until the counts match." }
+    }
+
+    public func cancelBacks() {
+        if let n = backsStart, batch.pages.count > n { batch.delete(Set(batch.pages[n...].map(\.id))) }
+        backsStart = nil
     }
 
     public func cancelIDCard() { idFront = nil; status = .idle }
@@ -159,17 +192,25 @@ public final class AppModel {
     /// Renders every page and writes it. The batch is cleared only after the write succeeds.
     /// With `replacing`, the result is written beside that file and swapped in atomically instead of going to `folder`.
     @discardableResult
-    public func finish(name: String, folder: URL, options: ExportOptions, replacing original: URL? = nil) async -> [URL] {
+    public func finish(name: String, folder: URL, options: ExportOptions, replacing original: URL? = nil, splitOnBarcodes: Bool = false) async -> [URL] {
         let pages = batch.pages
         let dpi = options.dpi
         if original != nil, options.format != .pdf, options.format != .searchablePDF {
             error = "Replace original needs a PDF format."
             return []
         }
+        if original != nil, splitOnBarcodes { error = "Splitting at barcodes can't replace the original."; return [] }
         do {
             let urls = try await Task.detached { () -> [URL] in
                 var o = options; o.dpi = dpi
                 let images = pages.map(ImagePipeline.render)
+                if splitOnBarcodes {
+                    let groups = ImagePipeline.splitAtSeparators(images)
+                    if groups.isEmpty { throw ExportError.cannotWrite("Every page is a separator; nothing to save.") }
+                    return try groups.enumerated().flatMap { i, g in
+                        try Exporter.export(g, name: groups.count == 1 ? name : "\(name) \(i + 1)", to: folder, options: o)
+                    }
+                }
                 guard let original else { return try Exporter.export(images, name: name, to: folder, options: o) }
                 let tmp = try Exporter.export(images, name: ".replace-\(UUID().uuidString)",
                                               to: original.deletingLastPathComponent(), options: o)[0]
@@ -181,7 +222,7 @@ public final class AppModel {
                 }
                 return [original]
             }.value
-            batch.clear(); autosave.clear(); error = nil
+            batch.clear(); autosave.clear(); backsStart = nil; error = nil
             return urls
         } catch {
             self.error = error.localizedDescription
@@ -193,7 +234,7 @@ public final class AppModel {
 
     private func persist() {
         let pages = batch.pages
-        if pages.isEmpty { importedPDFs = []; autosave.clear() } else { try? autosave.save(pages) }
+        if pages.isEmpty { importedPDFs = []; backsStart = nil; autosave.clear() } else { try? autosave.save(pages) }
     }
 
     public func restore() { batch.load(autosave.restore()); restorable = 0 }

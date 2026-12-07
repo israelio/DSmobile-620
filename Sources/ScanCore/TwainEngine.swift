@@ -48,7 +48,7 @@ public final class TwainEngine: ScanEngine, @unchecked Sendable {
         if files.isEmpty { throw ScanError.noPaper }
         return try files.map { path in
             guard let img = Self.load(URL(fileURLWithPath: path)) else { throw ScanError.scannerFailure("Could not read the scanned image.") }
-            return Self.orient(img, rotation: s.rotation, mirror: s.mirror)
+            return img          // rotation/mirror are applied at render time so the panel can change them live
         }
     }
 
@@ -70,15 +70,22 @@ public final class TwainEngine: ScanEngine, @unchecked Sendable {
 
     // MARK: protocol mapping
 
+    /// The scanner always returns colour at neutral brightness/contrast; mode and tone are applied by the app
+    /// at render time so the panel can change them live and nothing is applied twice.
     static func scanParams(_ s: ScanSettings, outDir: URL) -> [String: Any] {
-        func device(_ v: Int) -> Int { max(-999, min(1000, v * 10)) }       // -100...100 -> device -999...1000
         var p: [String: Any] = [
-            "dpi": max(72, min(600, s.dpi)),
-            "pixelType": s.mode == .bw ? 0 : s.mode == .gray ? 1 : 2,
-            "brightness": device(s.brightness), "contrast": device(s.contrast),
+            "dpi": max(ScanSettings.dpiRange.lowerBound, min(ScanSettings.dpiRange.upperBound, s.dpi)),
+            "pixelType": 2, "brightness": 0, "contrast": 0,
             "outDir": outDir.path, "timeoutSec": s.timeoutSeconds,
         ]
-        if ["letter", "legal", "a4", "a5", "a6"].contains(s.pageSize.id) { p["pageSize"] = s.pageSize.id }
+        let id = s.pageSize.id
+        if ["letter", "legal", "a4", "a5", "a6", "b5", "card"].contains(id) {
+            p["pageSize"] = id
+        } else if id == "custom" || id == "p46" {
+            // Explicit frame (inches), landscape swapped; the scanner takes up to 8.5 x 32.
+            let (w, l) = s.effectiveSize
+            p["frame"] = [0.0, 0.0, min(8.5, w), min(32.0, l)]
+        }
         return p
     }
 
@@ -108,16 +115,5 @@ public final class TwainEngine: ScanEngine, @unchecked Sendable {
     static func load(_ url: URL) -> CGImage? {
         guard let src = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
         return CGImageSourceCreateImageAtIndex(src, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary)
-    }
-
-    static func orient(_ img: CGImage, rotation: Int, mirror: Bool) -> CGImage {
-        var out = img
-        if mirror, let ctx = CGContext(data: nil, width: img.width, height: img.height, bitsPerComponent: 8, bytesPerRow: 0,
-                                       space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) {
-            ctx.translateBy(x: CGFloat(img.width), y: 0); ctx.scaleBy(x: -1, y: 1)
-            ctx.draw(img, in: CGRect(x: 0, y: 0, width: img.width, height: img.height))
-            out = ctx.makeImage() ?? img
-        }
-        return ImagePipeline.rotate(out, degrees: rotation)
     }
 }

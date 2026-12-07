@@ -11,6 +11,7 @@ struct FinishSheet: View {
     @State private var estimate = ""
     @State private var writing = false
     @State private var replace = false
+    @State private var split = false
 
     private var canReplace: Bool { model.sourcePDF != nil && (format == .pdf || format == .searchablePDF) }
 
@@ -24,6 +25,7 @@ struct FinishSheet: View {
                     Text("Replace \(src.lastPathComponent)").tag(true)
                 }.pickerStyle(.radioGroup)
             }
+            Toggle("Split into files at barcode separator pages", isOn: $split).disabled(replace && canReplace)
             if format == .jpeg || format == .pdf {
                 Slider(value: $quality, in: 0.1...1) { Text("Quality") }
             }
@@ -42,7 +44,7 @@ struct FinishSheet: View {
                     writing = true
                     Task {
                         let urls = await model.finish(name: name, folder: folder, options: ExportOptions(format: format, jpegQuality: quality, dpi: model.settings.dpi),
-                                                      replacing: replace && canReplace ? model.sourcePDF : nil)
+                                                      replacing: replace && canReplace ? model.sourcePDF : nil, splitOnBarcodes: split)
                         writing = false
                         if !urls.isEmpty { NSWorkspace.shared.activateFileViewerSelecting(urls); dismiss() }
                     }
@@ -55,6 +57,7 @@ struct FinishSheet: View {
             if let src = model.sourcePDF { name = src.deletingPathExtension().lastPathComponent; folder = src.deletingLastPathComponent() }
         }
         .onChange(of: format) { if !canReplace { replace = false } }
+        .onChange(of: split) { if split { replace = false } }
     }
 
     private func choose() {

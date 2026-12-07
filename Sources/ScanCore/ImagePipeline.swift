@@ -6,15 +6,37 @@ public enum ImagePipeline {
     static let ci = CIContext(options: [.useSoftwareRenderer: false])
     static let rgb = CGColorSpaceCreateDeviceRGB()
 
-    /// Raw page -> displayable/exportable image: user rotation plus software tone/mode.
+    /// Raw page -> displayable/exportable image: mirror, software tone/mode, then scan-setting plus user rotation.
     public static func render(_ page: Page) -> CGImage {
-        let tone = tone(page.raw, page.settings)
-        return rotate(tone, degrees: page.rotation)
+        let src = page.settings.mirror ? mirror(page.raw) : page.raw
+        return rotate(tone(src, page.settings), degrees: page.settings.rotation + page.rotation)
+    }
+
+    /// Total clockwise rotation render() applies, for layout before rendering.
+    public static func totalRotation(_ page: Page) -> Int { page.settings.rotation + page.rotation }
+
+    /// Horizontal flip.
+    public static func mirror(_ img: CGImage) -> CGImage {
+        guard let ctx = CGContext(data: nil, width: img.width, height: img.height, bitsPerComponent: 8, bytesPerRow: 0, space: rgb,
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return img }
+        ctx.translateBy(x: CGFloat(img.width), y: 0); ctx.scaleBy(x: -1, y: 1)
+        ctx.draw(img, in: CGRect(x: 0, y: 0, width: img.width, height: img.height))
+        return ctx.makeImage() ?? img
     }
 
     public static func tone(_ img: CGImage, _ s: ScanSettings) -> CGImage {
         var c = CIImage(cgImage: img)
         let gray = s.mode != .color
+        if s.dropout != .none {
+            // Read through the ink's own channel so ink of that colour turns white.
+            let r: CIVector, g: CIVector, b: CIVector
+            switch s.dropout {
+            case .red: (r, g, b) = (CIVector(x: 1, y: 0, z: 0, w: 0), CIVector(x: 1, y: 0, z: 0, w: 0), CIVector(x: 1, y: 0, z: 0, w: 0))
+            case .green: (r, g, b) = (CIVector(x: 0, y: 1, z: 0, w: 0), CIVector(x: 0, y: 1, z: 0, w: 0), CIVector(x: 0, y: 1, z: 0, w: 0))
+            default: (r, g, b) = (CIVector(x: 0, y: 0, z: 1, w: 0), CIVector(x: 0, y: 0, z: 1, w: 0), CIVector(x: 0, y: 0, z: 1, w: 0))
+            }
+            c = c.applyingFilter("CIColorMatrix", parameters: ["inputRVector": r, "inputGVector": g, "inputBVector": b])
+        }
         c = c.applyingFilter("CIColorControls", parameters: [
             kCIInputBrightnessKey: Double(s.brightness) / 200.0,
             kCIInputContrastKey: 1.0 + Double(s.contrast) / 100.0,
@@ -28,6 +50,33 @@ public enum ImagePipeline {
         }
         if s.invert == .whiteOnBlack { c = c.applyingFilter("CIColorInvert") }
         return ci.createCGImage(c, from: c.extent) ?? img
+    }
+
+    /// Crops to a rectangle given as fractions of the image, origin top-left.
+    public static func crop(_ img: CGImage, to r: CGRect) -> CGImage {
+        let w = Double(img.width), h = Double(img.height)
+        let x = max(0, min(1, r.minX)), y = max(0, min(1, r.minY))
+        let px = CGRect(x: (x * w).rounded(), y: (y * h).rounded(),
+                        width: (min(1 - x, r.width) * w).rounded(), height: (min(1 - y, r.height) * h).rounded())
+        guard px.width >= 8, px.height >= 8, let out = img.cropping(to: px) else { return img }
+        return out
+    }
+
+    /// Decoded barcode/QR payloads on the page (empty when none).
+    public static func barcodes(in img: CGImage) -> [String] {
+        let req = VNDetectBarcodesRequest()
+        guard (try? VNImageRequestHandler(cgImage: img).perform([req])) != nil else { return [] }
+        return (req.results ?? []).compactMap(\.payloadStringValue)
+    }
+
+    /// Splits rendered pages into documents at separator pages (any page carrying a barcode/QR). Separators are dropped
+    /// and empty groups skipped.
+    public static func splitAtSeparators(_ images: [CGImage]) -> [[CGImage]] {
+        var groups: [[CGImage]] = [[]]
+        for img in images {
+            if barcodes(in: img).isEmpty { groups[groups.count - 1].append(img) } else { groups.append([]) }
+        }
+        return groups.filter { !$0.isEmpty }
     }
 
     /// Rotate clockwise by a multiple of 90 degrees.

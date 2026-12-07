@@ -94,6 +94,26 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(m.profile.kind, Profile.builtIns[0].kind)
     }
 
+    func testToneEditsApplyToPreviewPageOnly() async {
+        let m = model(FakeEngine(pages: [TestImages.solid(10, 10), TestImages.solid(10, 10)]))
+        await m.scan(); await m.scan()
+        m.settings.mode = .gray; m.settings.brightness = 20; m.settings.dpi = 600
+        m.applyToneToPreview()
+        XCTAssertEqual(m.batch.pages[1].settings.mode, .gray)
+        XCTAssertEqual(m.batch.pages[1].settings.brightness, 20)
+        XCTAssertEqual(m.batch.pages[1].settings.dpi, 300)       // scan-time settings untouched
+        XCTAssertEqual(m.batch.pages[0].settings.mode, .color)
+    }
+
+    func testScanSettingRotationAppliesAtRender() {
+        var s = ScanSettings(); s.rotation = 90
+        let p = Page(raw: TestImages.solid(40, 20), kind: .document, rotation: 90, settings: s)
+        let r = ImagePipeline.render(p)                 // 90 (scan setting) + 90 (user) = 180: size unchanged
+        XCTAssertEqual(r.width, 40)
+        s.rotation = 270
+        XCTAssertEqual(ImagePipeline.render(Page(raw: TestImages.solid(40, 20), kind: .document, settings: s)).width, 20)
+    }
+
     func testUpdateTemplateKeepsEditsAndBuiltInsAreReadOnly() {
         let m = model(FakeEngine())
         m.settings.dpi = 150

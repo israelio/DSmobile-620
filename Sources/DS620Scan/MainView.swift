@@ -87,6 +87,15 @@ struct MainView: View {
                 Chip(text: "Flip the card, then scan", color: Theme.warn)
                 Button("Cancel") { model.cancelIDCard() }.buttonStyle(GlassButton())
             }
+            if model.settings.bothSides && model.status != .scanning {
+                if model.backsStart == nil {
+                    Button("Scan backs…") { model.startBacks() }.buttonStyle(GlassButton()).disabled(model.batch.pages.isEmpty)
+                } else {
+                    Chip(text: "Flip the stack, scan the backs", color: Theme.warn)
+                    Button("Pair pages") { model.finishBacks() }.buttonStyle(GlassButton(prominent: true))
+                    Button("Cancel") { model.cancelBacks() }.buttonStyle(GlassButton())
+                }
+            }
             Button("Open PDF…") { showOpen = true }.buttonStyle(GlassButton())
             Button("Clear") { model.batch.clear() }.buttonStyle(GlassButton()).disabled(model.batch.pages.isEmpty)
             Button {
@@ -154,7 +163,7 @@ struct Stage: View {
         let scanning = model.status == .scanning
         VStack(spacing: 18) {
             // feed slot
-            Capsule().fill(Color.black.opacity(0.6)).frame(width: 300, height: 10)
+            Capsule().fill(Color.black.opacity(0.6)).frame(maxWidth: 420, minHeight: 10, maxHeight: 10)
                 .overlay(Capsule().stroke(Theme.cyan.opacity(0.7), lineWidth: 1))
                 .shadow(color: Theme.cyan.opacity(0.6), radius: 14)
             Text(hint).font(.system(size: 14)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
@@ -163,6 +172,7 @@ struct Stage: View {
                 RoundedRectangle(cornerRadius: 16).stroke(Theme.line, lineWidth: 1)
                 Brackets()
                 if scanning {
+                    if let last = model.batch.pages.last { StagePreview(page: last).padding(18).opacity(0.35).allowsHitTesting(false) }
                     GeometryReader { g in
                         Rectangle().fill(LinearGradient(colors: [.clear, Theme.cyan, .clear], startPoint: .top, endPoint: .bottom))
                             .frame(height: 36)
@@ -172,11 +182,11 @@ struct Stage: View {
                     .onAppear { withAnimation(.easeInOut(duration: 1.1).repeatForever(autoreverses: true)) { sweep = true } }
                     .onDisappear { sweep = false }
                 } else if let last = model.batch.pages.last {
-                    LastPreview(page: last).padding(18)
+                    StagePreview(page: last).padding(18)
                 }
                 if model.status == .needsBack { flip }
             }
-            .frame(maxWidth: 360, maxHeight: 420)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .overlay(alignment: .bottom) {
                 Chip(text: scanning ? "Scanning…" : model.status == .needsBack ? "Flip the card" : "Ready", color: scanning ? Theme.cyan : model.status == .needsBack ? Theme.warn : Theme.ok)
                     .offset(y: 14)
@@ -216,18 +226,6 @@ struct Brackets: View {
                 }
             }.stroke(Theme.cyan.opacity(0.8), style: StrokeStyle(lineWidth: 2, lineCap: .round))
         }
-    }
-}
-
-struct LastPreview: View {
-    let page: Page
-    @State private var image: NSImage?
-    var body: some View {
-        Group {
-            if let image { Image(nsImage: image).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 6)).shadow(color: .black.opacity(0.5), radius: 10, y: 4) }
-            else { Color.clear }
-        }
-        .task(id: page.id) { let p = page; image = await Task.detached { Thumb.thumbnail(p) }.value }
     }
 }
 

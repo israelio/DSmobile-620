@@ -90,6 +90,17 @@ static U16 setCapFix(U16 cap, double v){
   U32 raw; memcpy(&raw, &f, 4); return setCapOne(cap, 7, raw);
 }
 
+static FIX32 fixOf(double v){ FIX32 f; double fl = floor(v); f.Whole = (I16)fl; f.Frac = (U16)((v - fl) * 65536.0); return f; }
+// ICAP_FRAMES (0x1114): one TW_FRAME (left, top, right, bottom in inches) for custom and long pages.
+static U16 setFrame(double l, double t, double r, double b){
+  typedef struct { U16 ItemType; FIX32 L, T, R, B; } TWONEFRAME;
+  Handle hh = NewHandle(sizeof(TWONEFRAME)); TWONEFRAME o = {8, fixOf(l), fixOf(t), fixOf(r), fixOf(b)}; memcpy(*hh, &o, sizeof o);
+  TWCAP c = {0x1114, 5, (void *)hh};
+  U16 rc = DSC(DG_CONTROL, DAT_CAP, MSG_SET, &c);
+  DisposeHandle(hh);
+  return rc;
+}
+
 // ---- protocol / watchdog --------------------------------------------------
 static int protoFd = -1;
 static pthread_mutex_t outLock = PTHREAD_MUTEX_INITIALIZER;
@@ -223,7 +234,8 @@ static NSDictionary *cmdStatus(long id){
 
 static int twssFor(NSString *s){
   if ([s isEqualToString:@"a4"]) return 1; if ([s isEqualToString:@"letter"]) return 3; if ([s isEqualToString:@"legal"]) return 4;
-  if ([s isEqualToString:@"a5"]) return 5; if ([s isEqualToString:@"a6"]) return 13; return -1;
+  if ([s isEqualToString:@"a5"]) return 5; if ([s isEqualToString:@"a6"]) return 13;
+  if ([s isEqualToString:@"b5"]) return 2; if ([s isEqualToString:@"card"]) return 30; return -1;
 }
 
 static NSDictionary *twainFailure(long id, const char *what){
@@ -253,6 +265,13 @@ static NSDictionary *cmdScan(long id, NSDictionary *q){
   if (q[@"brightness"]) setCapFix(0x1101, MAX(-999, MIN(1000, [q[@"brightness"] doubleValue])));
   if (q[@"contrast"]) setCapFix(0x1103, MAX(-999, MIN(1000, [q[@"contrast"] doubleValue])));
   if ([q[@"pageSize"] isKindOfClass:[NSString class]]) { int s = twssFor(q[@"pageSize"]); if (s >= 0) setCapOne(0x1122, 4, s); }
+
+  // Custom size / long page: explicit frame in inches (max 8.5 x 32).
+  if ([q[@"frame"] isKindOfClass:[NSArray class]] && [q[@"frame"] count] == 4) {
+    NSArray *f = q[@"frame"];
+    double w = MAX(0.5, MIN(8.5, [f[2] doubleValue])), h = MAX(0.5, MIN(32, [f[3] doubleValue]));
+    setFrame([f[0] doubleValue], [f[1] doubleValue], w, h);
+  }
 
   TWUI ui = {0, 0, NULL};
   U16 rc = DSC(DG_CONTROL, DAT_UI, MSG_ENABLEDS, &ui);

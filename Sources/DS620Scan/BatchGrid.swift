@@ -153,9 +153,9 @@ struct Thumb: View {
         }.buttonStyle(.plain)
     }
 
-    nonisolated static func thumbnail(_ p: Page) -> NSImage {
+    nonisolated static func thumbnail(_ p: Page, maxSide: Double = 260) -> NSImage {
         var small = p
-        let scale = 260.0 / Double(max(p.raw.width, p.raw.height))
+        let scale = maxSide / Double(max(p.raw.width, p.raw.height))
         if scale < 1, let ctx = CGContext(data: nil, width: Int(Double(p.raw.width) * scale), height: Int(Double(p.raw.height) * scale),
                                           bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
                                           bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) {

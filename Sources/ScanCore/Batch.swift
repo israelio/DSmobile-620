@@ -46,6 +46,56 @@ public final class Batch {
     /// Restore pages from autosave without recording undo history.
     public func load(_ restored: [Page]) { pages = restored; selection = []; history = [] }
 
+    /// Re-tones a page (mode, brightness, contrast, sharpness, invert, rotation, mirror) from new settings. No undo step: it fires per slider tick.
+    public func retone(id: UUID, from s: ScanSettings) {
+        guard let i = pages.firstIndex(where: { $0.id == id }) else { return }
+        var n = pages[i].settings
+        n.mode = s.mode; n.brightness = s.brightness; n.contrast = s.contrast; n.sharpness = s.sharpness; n.invert = s.invert
+        n.rotation = s.rotation; n.mirror = s.mirror; n.dropout = s.dropout
+        if n != pages[i].settings { pages[i].settings = n }
+    }
+
+    /// Applies the tone settings to several pages as one undo step.
+    public func applyTone(_ ids: Set<UUID>? = nil, from s: ScanSettings) {
+        let t = ids ?? Set(pages.map(\.id))
+        guard pages.contains(where: { t.contains($0.id) }) else { return }
+        snapshot()
+        for i in pages.indices where t.contains(pages[i].id) {
+            pages[i].settings.mode = s.mode; pages[i].settings.brightness = s.brightness; pages[i].settings.contrast = s.contrast
+            pages[i].settings.sharpness = s.sharpness; pages[i].settings.invert = s.invert; pages[i].settings.dropout = s.dropout
+            pages[i].settings.rotation = s.rotation; pages[i].settings.mirror = s.mirror
+        }
+    }
+
+    /// Crops a page to `rect` (fractions of the rendered page, origin top-left). Mirror and rotation are baked
+    /// into the pixels first so the rect means what the user saw. New id so autosave rewrites the file.
+    @discardableResult
+    public func crop(id: UUID, to rect: CGRect) -> UUID? {
+        guard let i = pages.firstIndex(where: { $0.id == id }) else { return nil }
+        snapshot()
+        var p = pages[i]
+        var img = p.settings.mirror ? ImagePipeline.mirror(p.raw) : p.raw
+        img = ImagePipeline.rotate(img, degrees: ImagePipeline.totalRotation(p))
+        p.raw = ImagePipeline.crop(img, to: rect)
+        p.settings.mirror = false; p.settings.rotation = 0; p.rotation = 0
+        let new = UUID(); p.id = new
+        pages[i] = p
+        if selection.remove(id) != nil { selection.insert(new) }
+        if lastClicked == id { lastClicked = new }
+        return new
+    }
+
+    /// Manual duplex: the first `n` pages are fronts, the rest are backs scanned from the flipped stack (so last sheet first).
+    /// Interleaves to front1, back1, front2, back2... Returns false and changes nothing unless there are exactly n backs.
+    @discardableResult
+    public func interleaveBacks(frontCount n: Int) -> Bool {
+        guard n > 0, pages.count == 2 * n else { return false }
+        snapshot()
+        let fronts = Array(pages[..<n]), backs = Array(pages[n...].reversed())
+        pages = zip(fronts, backs).flatMap { [$0, $1] }
+        return true
+    }
+
     public func clear() { snapshot(); pages = []; selection = [] }
 
     // MARK: selection
