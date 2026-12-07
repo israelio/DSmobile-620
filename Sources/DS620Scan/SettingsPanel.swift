@@ -23,7 +23,7 @@ struct SettingsPanel: View {
                 case 2: options($m.settings)
                 default: information
                 }
-            }.frame(maxWidth: .infinity).frame(height: 340).formStyle(.columns).scrollIndicators(.hidden)
+            }.frame(maxWidth: .infinity).frame(height: 400).formStyle(.columns).scrollIndicators(.hidden)
             templateRow
             HStack {
                 Button("Default") { model.resetSettings() }.buttonStyle(GlassButton())
@@ -73,14 +73,14 @@ struct SettingsPanel: View {
             }
             Picker("Invert", selection: s.invert) { Text("Black on White").tag(InvertMode.blackOnWhite); Text("White on Black").tag(InvertMode.whiteOnBlack) }
             Picker("Page size", selection: s.pageSize) { ForEach(PageSize.all) { Text($0.name).tag($0) } }
-            Toggle("Auto-crop", isOn: s.autoCrop); Toggle("Deskew", isOn: s.deskew)
-            Toggle("Skip blank pages", isOn: s.skipBlank).disabled(s.wrappedValue.bothSides); Toggle("OCR (searchable PDF)", isOn: s.ocr)
             if model.profile.kind == .idCard {
                 Toggle("ID real size on page", isOn: s.idRealSize).help("Place front and back at true size on a page. Save at the scan dpi.")
                 if s.wrappedValue.idRealSize {
                     Picker("Page", selection: s.idPaper) { ForEach(IDPaper.allCases, id: \.self) { Text($0.title).tag($0) } }.pickerStyle(.segmented)
                 }
             }
+            Toggle("Auto-crop", isOn: s.autoCrop); Toggle("Deskew", isOn: s.deskew)
+            Toggle("Skip blank pages", isOn: s.skipBlank).disabled(s.wrappedValue.bothSides); Toggle("OCR (searchable PDF)", isOn: s.ocr)
             Toggle("Both sides (manual flip)", isOn: s.bothSides).help("Scan fronts, flip the stack, scan backs")
             HStack {
                 Button("Apply to selected") { model.batch.applyTone(model.batch.selection, from: model.settings) }
