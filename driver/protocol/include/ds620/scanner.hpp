@@ -59,6 +59,8 @@ public:
     // Reads device memory (image data) with the vendor memory-read CDB.
     Error readMemory(uint32_t address, uint8_t* data, uint32_t length, uint32_t timeoutMs);
     Error pollImage(ImagePoll& poll, uint32_t timeoutMs);
+    // Reads the document feeder sensor (Brother's GetADFStatus, with the commands it runs first).
+    Error feederLoaded(bool& loaded);
     // Runs the whole scan sequence for one page. `image` receives the scanner's native rows: each row is
     // three colour planes (R, then G, then B) of `width` bytes; `lines` counts plane lines (3 per row). Use unpackPage to turn it into RGB.
     Error scanPage(uint32_t dpi, std::vector<uint8_t>& image, uint32_t& width, uint32_t& lines);

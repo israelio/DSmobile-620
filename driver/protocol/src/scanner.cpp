@@ -247,6 +247,23 @@ Error Scanner::pollImage(ImagePoll& poll, uint32_t timeoutMs) {
     return Error::Ok;
 }
 
+Error Scanner::feederLoaded(bool& loaded) {
+    loaded = false;
+    uint32_t got = 0;
+    uint8_t buffer[0x100] = {};
+    const uint8_t inquiry5[] = {0x12, 0, 0, 0, 5, 0};
+    const uint8_t inquiry165[] = {0x12, 0, 0, 0, 0xa5, 0};
+    const uint8_t nvm[] = {0x28, 0, 0x69, 0, 0x0a, 0x0d, 0, 0, 0x80, 0};
+    const uint8_t adf[] = {0x08, 0, 0, 0, 2, 0, 0, 0, 0, 0};
+    Error e;
+    if ((e = tunnel(true, inquiry5, sizeof(inquiry5), buffer, 5, 10000, got)) != Error::Ok) return e;
+    if ((e = tunnel(true, inquiry165, sizeof(inquiry165), buffer, 165, 10000, got)) != Error::Ok) return e;
+    if ((e = tunnel(true, nvm, sizeof(nvm), buffer, 128, 10000, got)) != Error::Ok) return e;
+    if ((e = tunnel(true, adf, sizeof(adf), buffer, 2, 10000, got)) != Error::Ok) return e;
+    loaded = buffer[0] == 1;
+    return Error::Ok;
+}
+
 Error Scanner::scanPage(uint32_t dpi, std::vector<uint8_t>& image, uint32_t& width, uint32_t& lines) {
     const bool debug = std::getenv("DS620_DEBUG") != nullptr;
     image.clear();

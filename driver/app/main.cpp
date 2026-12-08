@@ -111,18 +111,11 @@ void replyError(long id, const char* code, const std::string& message) {
     std::fflush(stdout);
 }
 
-// True when the feeder holds paper. Sense 02/3a is "medium not present".
+// True when the feeder holds paper. `online` is false when the scanner does not answer.
 bool feederLoaded(ds620::Scanner& scanner, bool& online) {
-    online = true;
-    const ds620::Error ready = scanner.testUnitReady();
-    if (ready == ds620::Error::Ok) return true;
-    if (ready != ds620::Error::Status) {
-        online = false;
-        return false;
-    }
-    ds620::Sense sense{};
-    if (scanner.requestSense(sense) == ds620::Error::Ok && sense.key == 0x02 && sense.asc == 0x3a) return false;
-    return false;
+    bool loaded = false;
+    online = scanner.feederLoaded(loaded) == ds620::Error::Ok;
+    return online && loaded;
 }
 
 bool writePpm(const std::string& path, const std::vector<uint8_t>& rgb, uint32_t width, uint32_t height) {
@@ -164,11 +157,6 @@ int helper() {
                         loaded ? "true" : "false");
         } else if (cmd == "calibrate" || cmd == "scan") {
             const bool calibrating = cmd == "calibrate";
-            bool online = false;
-            if (!feederLoaded(scanner, online)) {
-                replyError(id, online ? "noPaper" : "offline", online ? "No paper in the feeder." : "Scanner offline.");
-                continue;
-            }
             const uint32_t dpi = calibrating ? 300 : static_cast<uint32_t>(jsonNumber(line, "dpi", 150));
             const std::string outDir = jsonString(line, "outDir");
             if (!calibrating && outDir.empty()) {
@@ -183,6 +171,11 @@ int helper() {
                 std::vector<uint8_t> image, rgb;
                 uint32_t width = 0, lines = 0, outWidth = 0, outHeight = 0;
                 const ds620::Error scanned = scanner.scanPage(300, image, width, lines);
+                if (scanned == ds620::Error::Argument) {  // scanPage found the feeder empty
+                    failed = page == 0;
+                    if (failed) replyError(id, "noPaper", "No paper in the feeder.");
+                    break;
+                }
                 if (scanned != ds620::Error::Ok) {
                     failed = true;
                     replyError(id, "failed", std::string("Scan failed: ") + errorText(scanned));
@@ -204,7 +197,7 @@ int helper() {
                     break;
                 }
                 files += (files.empty() ? "\"" : ",\"") + jsonEscape(path) + "\"";
-                if (!feederLoaded(scanner, online)) break;
+                break;  // the scanner feeds one sheet per scan
             }
             if (!failed && !calibrating) std::printf("{\"id\":%ld,\"ok\":true,\"files\":[%s]}\n", id, files.c_str());
         } else {
