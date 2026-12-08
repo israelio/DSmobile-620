@@ -1,3 +1,4 @@
+import AppKit
 import ScanCore
 import SwiftUI
 
@@ -52,8 +53,8 @@ struct CropControls: View {
 struct CropOverlay: View {
     @Binding var state: CropState
     let aspect: CGFloat
-    /// Preview zoom and pan (the clamped offset); the overlay follows the zoomed image. Drags that start outside the
-    /// box pan the view while zoomed in, and draw a new box otherwise.
+    /// Preview zoom and pan (the clamped offset); the overlay follows the zoomed image. ⌘-drag pans anywhere. Drags that start
+    /// outside the box also pan while zoomed in, and draw a new box otherwise.
     var zoom: CGFloat = 1
     var pan: Binding<CGSize> = .constant(.zero)
     @State private var mode: Mode?
@@ -86,7 +87,8 @@ struct CropOverlay: View {
                 func frac(_ pt: CGPoint) -> CGPoint { CGPoint(x: (pt.x - origin.x) / fit.width, y: (pt.y - origin.y) / fit.height) }
                 if mode == nil {
                     mode = start(at: v.startLocation, box: box, frac: frac)
-                    if case .draw = mode, zoom > 1 { mode = .pan }
+                    if NSEvent.modifierFlags.contains(.command) { mode = .pan }       // ⌘-drag moves the image
+                    else if case .draw = mode, zoom > 1 { mode = .pan }
                     panStart = pan.wrappedValue
                 }
                 switch mode {
