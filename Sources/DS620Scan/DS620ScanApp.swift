@@ -27,18 +27,71 @@ struct DS620ScanApp: App {
     }
 }
 
-/// The standard About panel; name, icon and version (1.00) come from the bundle's Info.plist.
+/// Custom About panel, centred over the main window and kept above it.
 @MainActor func showAbout() {
-    let credits = NSAttributedString(
-        string: "Scanner app and driver for the Brother DS-620 on Apple silicon Macs.\nNo Brother software or Rosetta needed.",
-        attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.secondaryLabelColor])
-    NSApp.orderFrontStandardAboutPanel(options: [.credits: credits, .applicationName: "DS620 Scan"])
-    // Keep it above the main window: clicking the app would otherwise bury it.
-    // The About panel is the only visible titled window that cannot be resized.
-    for w in NSApp.windows where w.isVisible && w.styleMask.contains(.titled) && !w.styleMask.contains(.resizable) {
-        w.level = .floating
+    if let p = AboutPanel.shared { p.makeKeyAndOrderFront(nil); return }
+    let host = NSHostingView(rootView: AboutView(close: { AboutPanel.shared?.close() }))
+    let size = NSSize(width: 360, height: 400)
+    let panel = AboutPanel(contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless], backing: .buffered, defer: false)
+    panel.contentView = host
+    panel.isOpaque = false
+    panel.backgroundColor = .clear
+    panel.hasShadow = true
+    panel.level = .floating
+    panel.isReleasedWhenClosed = false
+    panel.isMovableByWindowBackground = true
+    let parent = NSApp.windows.first { $0.isVisible && $0.canBecomeMain && !($0 is AboutPanel) }
+    if let f = parent?.frame {
+        panel.setFrameOrigin(NSPoint(x: f.midX - size.width / 2, y: f.midY - size.height / 2))
+    } else {
+        panel.center()
+    }
+    AboutPanel.shared = panel
+    NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: panel, queue: .main) { _ in
+        MainActor.assumeIsolated { AboutPanel.shared = nil }
     }
     NSApp.activate(ignoringOtherApps: true)
+    panel.makeKeyAndOrderFront(nil)
+}
+
+final class AboutPanel: NSPanel {
+    @MainActor static var shared: AboutPanel?
+    override var canBecomeKey: Bool { true }
+    override func cancelOperation(_ sender: Any?) { close() }
+}
+
+struct AboutView: View {
+    let close: () -> Void
+    private var version: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.00"
+    }
+
+    var body: some View {
+        VStack(spacing: 14) {
+            Image(nsImage: NSApp.applicationIconImage)
+                .resizable().frame(width: 112, height: 112)
+                .shadow(color: .black.opacity(0.25), radius: 8, y: 4)
+            VStack(spacing: 4) {
+                Text("DS620 Scan").font(.system(size: 26, weight: .semibold, design: .rounded))
+                Text("Version \(version)").font(.callout).foregroundStyle(.secondary)
+            }
+            Divider().padding(.horizontal, 40)
+            Text("Scanner app and driver for the Brother DS-620 on Apple silicon Macs. No Brother software or Rosetta needed.")
+                .font(.callout).multilineTextAlignment(.center).foregroundStyle(.secondary)
+                .padding(.horizontal, 28)
+            Spacer(minLength: 0)
+            Text("Copyright © 2026 Ohad Israeli").font(.caption).foregroundStyle(.tertiary)
+            Button("OK", action: close).keyboardShortcut(.defaultAction).controlSize(.large)
+        }
+        .padding(.vertical, 28)
+        .frame(width: 360, height: 400)
+        .background(
+            RoundedRectangle(cornerRadius: 22, style: .continuous).fill(.regularMaterial)
+                .overlay(LinearGradient(colors: [.accentColor.opacity(0.18), .clear], startPoint: .top, endPoint: .center)
+                    .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))))
+        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous)
+            .strokeBorder(LinearGradient(colors: [.white.opacity(0.6), .accentColor.opacity(0.4)], startPoint: .top, endPoint: .bottom), lineWidth: 1.5))
+    }
 }
 
 /// Picks the native engine when the DS620 driver app is present, else the Rosetta TWAIN helper, else the fake.
