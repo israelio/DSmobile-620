@@ -18,6 +18,7 @@ struct EditorSheet: View {
                 let r = ImagePipeline.render(page)
                 Image(nsImage: NSImage(cgImage: r, size: NSSize(width: r.width, height: r.height)))
                     .resizable().scaledToFit().frame(minWidth: 420, minHeight: 420)
+                    .rotationEffect(.degrees(cropping ? crop.angle : 0))
                     .overlay { if cropping { CropOverlay(state: $crop, aspect: CGFloat(r.width) / CGFloat(r.height)) } }
                 HStack {
                     Button { step(-1) } label: { Image(systemName: "chevron.left") }.disabled(i == 0)
@@ -30,11 +31,11 @@ struct EditorSheet: View {
                     Button { flip(horizontal: false) } label: { Image(systemName: "arrow.up.and.down.righttriangle.up.righttriangle.down") }.help("Mirror vertically")
                     if cropping {
                         CropControls(state: $crop, aspect: CGFloat(r.width) / CGFloat(r.height), apply: {
-                            if let n = model.batch.crop(id: current, to: crop.rect) { current = n }
+                            if let n = model.batch.crop(id: current, to: crop.rect, angle: crop.angle) { current = n }
                             cropping = false
                         }, cancel: { cropping = false })
                     } else {
-                        Button("Crop") { crop.reset(aspect: CGFloat(r.width) / CGFloat(r.height), image: r); cropping = true }
+                        Button("Crop") { crop.reset(aspect: CGFloat(r.width) / CGFloat(r.height), image: r); crop.angle = 0; cropping = true }
                     }
                     Button("Rescan") {
                         model.rescanTarget = current

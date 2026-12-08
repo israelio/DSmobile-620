@@ -70,12 +70,13 @@ public final class Batch {
     /// Crops a page to `rect` (fractions of the rendered page, origin top-left). Mirror and rotation are baked
     /// into the pixels first so the rect means what the user saw. New id so autosave rewrites the file.
     @discardableResult
-    public func crop(id: UUID, to rect: CGRect) -> UUID? {
+    public func crop(id: UUID, to rect: CGRect, angle: Double = 0) -> UUID? {
         guard let i = pages.firstIndex(where: { $0.id == id }) else { return nil }
         snapshot()
         var p = pages[i]
         var img = p.settings.mirror ? ImagePipeline.mirror(p.raw) : p.raw
         img = ImagePipeline.rotate(img, degrees: ImagePipeline.totalRotation(p))
+        img = ImagePipeline.rotate(img, angle: angle)
         p.raw = ImagePipeline.crop(img, to: rect)
         p.settings.mirror = false; p.settings.rotation = 0; p.rotation = 0
         let new = UUID(); p.id = new

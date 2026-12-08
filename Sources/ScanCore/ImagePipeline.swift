@@ -61,6 +61,29 @@ public enum ImagePipeline {
         return ci.createCGImage(c, from: c.extent) ?? img
     }
 
+    /// Rotates clockwise by any angle about the centre, keeping the canvas size. The exposed corners get the
+    /// image's background (white for light images, black for dark ones).
+    public static func rotate(_ img: CGImage, angle degrees: Double) -> CGImage {
+        guard abs(degrees.truncatingRemainder(dividingBy: 360)) > 0.01,
+              let ctx = CGContext(data: nil, width: img.width, height: img.height, bitsPerComponent: 8, bytesPerRow: 0, space: rgb,
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return img }
+        let w = CGFloat(img.width), h = CGFloat(img.height)
+        var avg = [UInt8](repeating: 255, count: 4)
+        if let one = CGContext(data: &avg, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: rgb,
+                               bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) {
+            one.interpolationQuality = .medium
+            one.draw(img, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        }
+        ctx.setFillColor(gray: (Int(avg[0]) + Int(avg[1]) + Int(avg[2])) / 3 > 128 ? 1 : 0, alpha: 1)
+        ctx.fill(CGRect(x: 0, y: 0, width: w, height: h))
+        ctx.interpolationQuality = .high
+        ctx.translateBy(x: w / 2, y: h / 2)
+        ctx.rotate(by: -CGFloat(degrees) * .pi / 180)      // CG's positive angle is counter-clockwise
+        ctx.translateBy(x: -w / 2, y: -h / 2)
+        ctx.draw(img, in: CGRect(x: 0, y: 0, width: w, height: h))
+        return ctx.makeImage() ?? img
+    }
+
     /// Crops to a rectangle given as fractions of the image, origin top-left.
     public static func crop(_ img: CGImage, to r: CGRect) -> CGImage {
         let w = Double(img.width), h = Double(img.height)

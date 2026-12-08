@@ -33,3 +33,37 @@ final class CropMathTests: XCTestCase {
         XCTAssertEqual(r.maxX, 1, accuracy: 1e-9); XCTAssertEqual(r.minY, 0, accuracy: 1e-9)
     }
 }
+
+final class FreeRotateTests: XCTestCase {
+    private func pixel(_ img: CGImage, _ x: Int, _ y: Int) -> Int {
+        var px = [UInt8](repeating: 0, count: 4)
+        let c = CGContext(data: &px, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(),
+                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        c.draw(img, in: CGRect(x: -x, y: -(img.height - 1 - y), width: img.width, height: img.height))
+        return Int(px[0])
+    }
+
+    func testZeroAngleIsIdentity() {
+        let img = TestImages.solid(40, 20, gray: 0.5)
+        XCTAssertTrue(ImagePipeline.rotate(img, angle: 0) === img)
+    }
+
+    func testKeepsSizeAndFillsCornersWhite() {
+        let out = ImagePipeline.rotate(TestImages.solid(100, 60, gray: 1), angle: 30)
+        XCTAssertEqual(out.width, 100); XCTAssertEqual(out.height, 60)
+        XCTAssertGreaterThan(pixel(out, 0, 0), 240)
+    }
+
+    func testDarkImageGetsBlackCorners() {
+        let out = ImagePipeline.rotate(TestImages.solid(100, 60, gray: 0), angle: 20)
+        XCTAssertLessThan(pixel(out, 0, 0), 15)
+    }
+
+    func testBatchCropAppliesAngle() {
+        let b = Batch()
+        b.append(Page(raw: TestImages.solid(100, 60, gray: 0), kind: .document))
+        let id = b.pages[0].id
+        XCTAssertNotNil(b.crop(id: id, to: CGRect(x: 0, y: 0, width: 0.5, height: 0.5), angle: 15))
+        XCTAssertEqual(b.pages[0].raw.width, 50)
+    }
+}

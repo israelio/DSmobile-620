@@ -7,6 +7,8 @@ struct CropState: Equatable {
     var rect = CGRect(x: 0.05, y: 0.05, width: 0.9, height: 0.9)
     var preset = CropPreset.all[0]
     var portrait = false
+    /// Free-hand tilt of the image in degrees, clockwise, applied about its centre before cropping.
+    var angle = 0.0
 
     /// Wanted width / height in pixels, or nil when free.
     var ratio: CGFloat? { preset.ratio.map { portrait ? 1 / $0 : $0 } }
@@ -55,6 +57,10 @@ struct CropControls: View {
                 Button { rotate(false) } label: { Image(systemName: "rotate.left") }.help("Rotate left")
                 Button { rotate(true) } label: { Image(systemName: "rotate.right") }.help("Rotate right")
             }
+            if abs(state.angle) >= 0.05 {
+                Button { state.angle = 0 } label: { Text(String(format: "%.1f°", state.angle)).monospacedDigit() }
+                    .help("Tilt (⌘-drag a corner). Click to reset")
+            }
             Button("Apply crop", action: apply).buttonStyle(GlassButton(prominent: true))
             Button("Cancel", action: cancel)
         }
@@ -71,8 +77,11 @@ struct CropOverlay: View {
     var pan: Binding<CGSize> = .constant(.zero)
     @State private var mode: Mode?
     @State private var panStart = CGSize.zero
+    @State private var hover: CGPoint?
+    @State private var rotBase = 0.0
 
-    private enum Mode { case move(CGRect), resize(anchor: CGPoint), draw, pan }
+    private enum Mode { case move(CGRect), resize(anchor: CGPoint), draw, pan, rotate(from: Double) }
+    private static let rotateRadius: CGFloat = 48
 
     var body: some View {
         GeometryReader { g in
@@ -93,13 +102,35 @@ struct CropOverlay: View {
                 ForEach(Array(corners(box).enumerated()), id: \.offset) { _, c in
                     Circle().fill(Theme.cyan).frame(width: 12, height: 12).position(c)
                 }
+                // Rotation arrow near a corner the pointer approaches (⌘-drag it to tilt the image).
+                if let h = hover ?? activeCorner(box), let i = nearestCorner(box, to: h),
+                   isRotating || hypot(corners(box)[i].x - h.x, corners(box)[i].y - h.y) < Self.rotateRadius {
+                    let c = corners(box)[i]
+                    let out = CGPoint(x: c.x + (i % 2 == 0 ? -20 : 20), y: c.y + (i < 2 ? -20 : 20))
+                    Image(systemName: i % 2 == 0 ? "arrow.counterclockwise.circle.fill" : "arrow.clockwise.circle.fill")
+                        .font(.system(size: 22)).foregroundStyle(.white, Theme.cyan)
+                        .shadow(radius: 2).position(out).allowsHitTesting(false)
+                }
+            }
+            .onContinuousHover { phase in
+                switch phase {
+                case .active(let pt): hover = pt
+                case .ended: hover = nil
+                }
             }
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 0).onChanged { v in
                 func frac(_ pt: CGPoint) -> CGPoint { CGPoint(x: (pt.x - origin.x) / fit.width, y: (pt.y - origin.y) / fit.height) }
                 if mode == nil {
                     mode = start(at: v.startLocation, box: box, frac: frac)
-                    if NSEvent.modifierFlags.contains(.command) { mode = .pan }       // ⌘-drag moves the image
+                    if NSEvent.modifierFlags.contains(.command) {                    // ⌘-drag a corner tilts, elsewhere moves the image
+                        let cs = corners(box)
+                        if let i = nearestCorner(box, to: v.startLocation),
+                           hypot(cs[i].x - v.startLocation.x, cs[i].y - v.startLocation.y) < Self.rotateRadius {
+                            mode = .rotate(from: pointerAngle(v.startLocation, origin: origin, fit: fit)); rotBase = state.angle
+                            rotCorner = i
+                        } else { mode = .pan }
+                    }
                     else if case .draw = mode, zoom > 1 { mode = .pan }
                     panStart = pan.wrappedValue
                 }
@@ -110,13 +141,33 @@ struct CropOverlay: View {
                     state.rect = CropMath.move(from, by: CGSize(width: v.translation.width / fit.width, height: v.translation.height / fit.height))
                 case .resize(let anchor):
                     state.rect = CropMath.rect(anchor: anchor, to: frac(v.location), ratio: state.ratio, imageAspect: aspect)
+                case .rotate(let from):
+                    var a = rotBase + pointerAngle(v.location, origin: origin, fit: fit) - from
+                    a = (a + 540).truncatingRemainder(dividingBy: 360) - 180
+                    state.angle = (a * 10).rounded() / 10
                 case .draw:
                     state.rect = CropMath.rect(anchor: frac(v.startLocation), to: frac(v.location), ratio: state.ratio, imageAspect: aspect)
                 case nil: break
                 }
-            }.onEnded { _ in mode = nil })
+            }.onEnded { _ in mode = nil; rotCorner = nil })
             .clipped()
         }
+    }
+
+    @State private var rotCorner: Int?
+    private var isRotating: Bool { if case .rotate = mode { return true } else { return false } }
+
+    /// While a tilt drag runs the arrow stays on the corner it started at.
+    private func activeCorner(_ box: CGRect) -> CGPoint? { rotCorner.map { corners(box)[$0] } }
+
+    private func nearestCorner(_ box: CGRect, to p: CGPoint) -> Int? {
+        let cs = corners(box)
+        return cs.indices.min { hypot(cs[$0].x - p.x, cs[$0].y - p.y) < hypot(cs[$1].x - p.x, cs[$1].y - p.y) }
+    }
+
+    /// Pointer angle in degrees around the image centre (clockwise positive on screen).
+    private func pointerAngle(_ p: CGPoint, origin: CGPoint, fit: CGSize) -> Double {
+        atan2(Double(p.y - (origin.y + fit.height / 2)), Double(p.x - (origin.x + fit.width / 2))) * 180 / .pi
     }
 
     private func corners(_ b: CGRect) -> [CGPoint] {

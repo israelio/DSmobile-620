@@ -22,6 +22,7 @@ struct StagePreview: View {
             ZStack {
                 if let image {
                     Image(nsImage: image).resizable().interpolation(.high)
+                        .rotationEffect(.degrees(cropping ? crop.angle : 0))
                         .frame(width: fit.width, height: fit.height)
                         .clipShape(RoundedRectangle(cornerRadius: 6))
                         .shadow(color: .black.opacity(0.5), radius: 10, y: 4)
@@ -54,7 +55,7 @@ struct StagePreview: View {
                     CropControls(state: $crop, aspect: fit.width / fit.height, rotate: { cw in
                         model.batch.rotate([page.id], by: cw ? 90 : -90); crop.rotate(clockwise: cw)
                     }, apply: {
-                        model.batch.crop(id: page.id, to: crop.rect); cropping = false
+                        model.batch.crop(id: page.id, to: crop.rect, angle: crop.angle); cropping = false
                     }, cancel: { cropping = false })
                     .padding(8).background(.black.opacity(0.7), in: Capsule()).padding(10)
                 }
@@ -75,7 +76,7 @@ struct StagePreview: View {
     private var controls: some View {
         HStack(spacing: 4) {
             if canCrop && !cropping {
-                Button { reset(); crop.reset(aspect: fitAspect, image: ImagePipeline.render(page)); cropping = true } label: { Image(systemName: "crop") }.help("Crop")
+                Button { reset(); crop.reset(aspect: fitAspect, image: ImagePipeline.render(page)); crop.angle = 0; cropping = true } label: { Image(systemName: "crop") }.help("Crop")
             }
             Button { setZoom(zoom / 1.5) } label: { Image(systemName: "minus.magnifyingglass") }.disabled(zoom <= Self.range.lowerBound)
             Button { reset() } label: { Text("\(Int(zoom * 100))%").frame(minWidth: 38) }.help("Reset zoom")
