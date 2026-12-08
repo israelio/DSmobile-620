@@ -181,7 +181,7 @@ public final class AppModel {
             img = fitted                                         // cropped and straightened in one step
         } else {
             if settings.deskew { img = ImagePipeline.deskew(img) }    // before the crop so its edges are square
-            if settings.autoCrop { img = ImagePipeline.autoCrop(img) }
+            if settings.autoCrop { img = ImagePipeline.trimDarkBorder(ImagePipeline.autoCrop(img)) }
         }
         if let target = rescanTarget {
             rescanTarget = nil

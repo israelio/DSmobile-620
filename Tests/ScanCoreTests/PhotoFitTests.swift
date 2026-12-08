@@ -81,3 +81,30 @@ final class ContentRectTests: XCTestCase {
         XCTAssertNil(ImagePipeline.contentRect(image(bg: 0.5, fg: 0.5)))
     }
 }
+
+final class DarkBorderTests: XCTestCase {
+    /// Card at the left on a black page with a bright hairline along the top and right edges (as in a narrow-card scan).
+    func testIgnoresBrightHairlines() {
+        let ctx = CGContext(data: nil, width: 800, height: 300, bitsPerComponent: 8, bytesPerRow: 0,
+                            space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)!
+        ctx.setFillColor(gray: 0, alpha: 1); ctx.fill(CGRect(x: 0, y: 0, width: 800, height: 300))
+        ctx.setFillColor(gray: 0.85, alpha: 1)
+        ctx.fill(CGRect(x: 40, y: 40, width: 270, height: 200))            // card
+        ctx.fill(CGRect(x: 0, y: 298, width: 800, height: 2))              // top hairline
+        ctx.fill(CGRect(x: 797, y: 0, width: 3, height: 300))              // right hairline
+        let img = ctx.makeImage()!
+        let r = ImagePipeline.contentRect(img, darkOnly: true)
+        XCTAssertNotNil(r)
+        XCTAssertLessThan(r?.maxX ?? 1, 0.5)
+        let out = ImagePipeline.trimDarkBorder(img)
+        XCTAssertLessThan(out.width, 400)
+    }
+
+    func testWhitePageNotTrimmedWhenDarkOnly() {
+        let ctx = CGContext(data: nil, width: 400, height: 500, bitsPerComponent: 8, bytesPerRow: 0,
+                            space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)!
+        ctx.setFillColor(gray: 1, alpha: 1); ctx.fill(CGRect(x: 0, y: 0, width: 400, height: 500))
+        ctx.setFillColor(gray: 0.1, alpha: 1); ctx.fill(CGRect(x: 100, y: 150, width: 200, height: 100))
+        XCTAssertNil(ImagePipeline.contentRect(ctx.makeImage()!, darkOnly: true))
+    }
+}
