@@ -6,7 +6,8 @@ swift build -c release --product DS620Scan
 APP="build/DS620 Scan.app"
 rm -rf "$APP"; mkdir -p "$APP/Contents/MacOS"
 cp "$(swift build -c release --show-bin-path)/DS620Scan" "$APP/Contents/MacOS/DS620Scan"
-mkdir -p "$APP/Contents/Helpers"
+mkdir -p "$APP/Contents/Helpers" "$APP/Contents/Resources"
+cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 # Native driver app (with the dext inside). Built and signed by Xcode with its own entitlements and
 # provisioning profile; do not re-sign it here.
 (cd driver && DEVELOPMENT_TEAM="${DEVELOPMENT_TEAM:-7ZGBG87BM3}" just build app)
@@ -27,6 +28,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
  <key>CFBundleName</key><string>DS620 Scan</string>
  <key>CFBundleIdentifier</key><string>com.ohadisraeli.ds620scan</string>
  <key>CFBundleExecutable</key><string>DS620Scan</string>
+ <key>CFBundleIconFile</key><string>AppIcon</string>
  <key>CFBundlePackageType</key><string>APPL</string>
  <key>CFBundleShortVersionString</key><string>0.1</string>
  <key>LSMinimumSystemVersion</key><string>14.0</string>
