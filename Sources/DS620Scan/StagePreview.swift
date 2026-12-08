@@ -69,6 +69,11 @@ struct StagePreview: View {
             image = await Task.detached { Thumb.thumbnail(p, maxSide: side) }.value
         }
         .onChange(of: page.id) { reset(); cropping = false }
+        .task {
+            guard Demo.screen == "crop", canCrop else { return }
+            try? await Task.sleep(for: .seconds(1.5))
+            crop.reset(aspect: fitAspect, image: ImagePipeline.render(page)); crop.angle = 3; cropping = true
+        }
     }
 
     private struct Key: Equatable { let id: UUID; let zoomed: Bool; let rotation: Int; let settings: ScanSettings }

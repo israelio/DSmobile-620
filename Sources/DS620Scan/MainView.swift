@@ -33,7 +33,18 @@ struct MainView: View {
         .foregroundStyle(Theme.fg)
         .background(Backdrop())
         .preferredColorScheme(.dark)
-        .task { model.startStatusPolling() }
+        .task {
+            model.startStatusPolling()
+            guard Demo.active else { return }
+            await Demo.seed(model)
+            try? await Task.sleep(for: .seconds(1))
+            switch Demo.screen {
+            case "finish": showFinish = true
+            case "adjust": showSettings = true
+            case "editor": editing = model.batch.pages.first?.id
+            default: break
+            }
+        }
         .sheet(isPresented: $showFinish) { FinishSheet().environment(model) }
         .sheet(item: $editing.asIdentifiable) { EditorSheet(startID: $0.id).environment(model) }
         .fileImporter(isPresented: $showOpen, allowedContentTypes: [.pdf], allowsMultipleSelection: true) { r in

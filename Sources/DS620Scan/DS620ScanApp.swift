@@ -3,7 +3,7 @@ import SwiftUI
 
 @main
 struct DS620ScanApp: App {
-    @State private var model = AppModel(
+    @State private var model = Demo.active ? Demo.makeModel() : AppModel(
         engine: EngineFactory.make(),
         profiles: ProfileStore(url: URL.applicationSupportDirectory.appendingPathComponent("DS620 Scan/profiles.json")),
         prefs: URL.applicationSupportDirectory.appendingPathComponent("DS620 Scan/settings.json"))

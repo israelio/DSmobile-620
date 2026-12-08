@@ -3,7 +3,17 @@
 A native macOS (Apple silicon) scanning app for the **Brother DSmobile 620** (USB `04f9:60e0`).
 It replaces Brother's Intel-only capture software with a SwiftUI app: scan, tidy, reorder and export, all in one window.
 
-![DS620 Scan](images/app.png)
+![DS620 Scan](images/main.png)
+
+| Crop and straighten | Page editor |
+| --- | --- |
+| ![Crop](images/crop.png) | ![Editor](images/editor.png) |
+
+| Finish and export | Scan settings |
+| --- | --- |
+| ![Finish](images/finish.png) | ![Adjust](images/adjust.png) |
+
+Screenshots use demo mode (`DS620_DEMO=main|crop|editor|finish|adjust`, see `scripts/screenshots.sh`): a fake scanner and sample pages, nothing real.
 
 ## How it works
 
