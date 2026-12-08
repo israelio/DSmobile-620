@@ -67,6 +67,10 @@ struct AboutView: View {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.00"
     }
 
+    private var build: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "1"
+    }
+
     var body: some View {
         VStack(spacing: 14) {
             Image(nsImage: NSApp.applicationIconImage)
@@ -74,7 +78,7 @@ struct AboutView: View {
                 .shadow(color: .black.opacity(0.25), radius: 8, y: 4)
             VStack(spacing: 4) {
                 Text("DS620 Scan").font(.system(size: 26, weight: .semibold, design: .rounded))
-                Text("Version \(version)").font(.callout).foregroundStyle(.secondary)
+                Text("Version \(version) (build \(build))").font(.callout).foregroundStyle(.secondary)
             }
             Divider().padding(.horizontal, 40)
             Text("Scanner app and driver for the Brother DS-620 on Apple silicon Macs. No Brother software or Rosetta needed.")

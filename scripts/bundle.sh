@@ -21,6 +21,8 @@ fi
 SIGN_ID="${SIGN_ID:-$(security find-identity -v -p codesigning | sed -n 's/.*"\(Apple Development:[^"]*\)".*/\1/p' | head -1)}"
 SIGN_ID="${SIGN_ID:--}"
 [ -f "$APP/Contents/Helpers/ds620-twain-helper" ] && codesign --force --sign "$SIGN_ID" "$APP/Contents/Helpers/ds620-twain-helper"
+# Build number = commit count, so each About panel tells which DMG is running.
+BUILD="$(git rev-list --count HEAD 2>/dev/null || echo 1)"
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -31,7 +33,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
  <key>CFBundleIconFile</key><string>AppIcon</string>
  <key>CFBundlePackageType</key><string>APPL</string>
  <key>CFBundleShortVersionString</key><string>1.00</string>
- <key>CFBundleVersion</key><string>1</string>
+ <key>CFBundleVersion</key><string>$BUILD</string>
  <key>NSHumanReadableCopyright</key><string>Copyright © 2026 Ohad Israeli</string>
  <key>LSMinimumSystemVersion</key><string>14.0</string>
  <key>NSHighResolutionCapable</key><true/>
