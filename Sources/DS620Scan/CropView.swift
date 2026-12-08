@@ -61,8 +61,8 @@ struct CropControls: View {
                 Button { state.angle = 0 } label: { Text(String(format: "%.1f°", state.angle)).monospacedDigit() }
                     .help("Tilt (⌘-drag a corner). Click to reset")
             }
-            Button("Apply crop", action: apply).buttonStyle(GlassButton(prominent: true))
-            Button("Cancel", action: cancel)
+            Button(action: apply) { Text("Apply crop").lineLimit(1).fixedSize() }.buttonStyle(GlassButton(prominent: true))
+            Button(action: cancel) { Text("Cancel").lineLimit(1).fixedSize() }
         }
     }
 }
