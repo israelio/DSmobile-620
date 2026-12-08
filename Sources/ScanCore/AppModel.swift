@@ -21,6 +21,7 @@ public final class AppModel {
     /// Scan automatically when paper is inserted.
     public var autoScan = false
     private var pollTask: Task<Void, Never>?
+    private var lastScanEnd: Date?
 
     private var engine: ScanEngine
     private let autosave: BatchStore
@@ -94,6 +95,8 @@ public final class AppModel {
     /// One status poll. Skipped while scanning; triggers a scan when paper appears and auto-scan is on.
     public func refreshStatus() async {
         guard status != .scanning else { return }
+        // The sheet is still ejecting for a moment after a scan; the sensor reads offline/empty.
+        if let done = lastScanEnd, Date().timeIntervalSince(done) < 4 { return }
         guard let st = await engine.status() else { return }
         guard status != .scanning else { return }       // a scan may have started while we waited
         let inserted = st.paperLoaded && !paperLoaded
@@ -120,6 +123,7 @@ public final class AppModel {
         guard status != .scanning else { return }
         let prior = status
         status = .scanning; error = nil; lastError = nil
+        defer { lastScanEnd = Date() }
         defer { if status == .scanning { status = prior == .needsBack ? .needsBack : .idle } }
         do {
             let images = try await engine.scan(settings)
