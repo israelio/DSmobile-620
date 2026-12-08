@@ -123,6 +123,9 @@ public final class Batch {
 
     // MARK: selection
 
+    /// Selects just the newest page, so toolbar edits apply to it right after a scan.
+    public func selectLast() { if let l = pages.last { selection = [l.id] } }
+
     public func select(_ id: UUID, mode: SelectMode) {
         switch mode {
         case .single:

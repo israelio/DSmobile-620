@@ -201,6 +201,7 @@ public final class AppModel {
             }
         } else {
             batch.append(Page(raw: img, kind: profile.kind, settings: settings))
+            batch.selectLast()
         }
     }
 
@@ -231,6 +232,7 @@ public final class AppModel {
         else if let back { merged = ImagePipeline.mergeTwoSided(front: front, back: back) }
         else { merged = front }
         batch.append(Page(raw: merged, kind: .idCard, settings: settings))
+        batch.selectLast()
     }
 
     /// Keeps the scanned front as a one-sided ID page.
