@@ -17,9 +17,19 @@ Screenshots use demo mode (`DS620_DEMO=main|crop|editor|finish|adjust`, see `scr
 
 ## How it works
 
-Brother only ships an Intel TWAIN driver (`DS-620.ds`). The app is arm64 and talks to the scanner through a small
-x86_64 helper (`helper/ds620-twain-helper.m`) that loads that driver under Rosetta and passes images back.
-The `ScanEngine` protocol keeps this swappable, so a native engine can replace the helper later.
+The app is built for **Apple silicon (arm64) Macs** and scans through a **native DriverKit driver** (`driver/`), with no
+Intel software, Rosetta or Brother install needed on the default path.
+
+- `driver/dext`: DriverKit extension `com.ohadisraeli.ds620.driver`. Claims the scanner's USB interface and exposes the bulk pipes.
+- `driver/protocol`: C++ library that speaks the scanner's SCSI command set (Brother tunnels it through vendor CDB `0xC5`).
+- `driver/app`: `DS620` tool, bundled in the app as `Contents/Helpers/DS620.app`. The Swift app drives it through `NativeEngine`.
+
+On first launch the app installs the driver; approve it in System Settings > Privacy & Security.
+DriverKit drivers need Apple's entitlement, so the downloadable build is signed for registered development machines
+until Apple approves a distribution entitlement (see `driver/README.md`).
+
+Fallback: without the native driver, the app can use Brother's Intel-only TWAIN driver (`DS-620.ds`) through a small x86_64
+helper (`helper/ds620-twain-helper.m`) under Rosetta. The `ScanEngine` protocol keeps the engines swappable.
 
 ## Features
 
@@ -37,10 +47,10 @@ The `ScanEngine` protocol keeps this swappable, so a native engine can replace t
 
 ## Requirements
 
-- Apple silicon Mac, macOS 14+
-- Rosetta 2 (`softwareupdate --install-rosetta`)
-- Brother's DSmobile 620 driver installed (provides the TWAIN data source)
-- Xcode command line tools (Swift 5.9+)
+- Apple silicon Mac (arm64), macOS 14+
+- Native driver (default): nothing else; approve the system extension on first run
+- TWAIN fallback only: Rosetta 2 (`softwareupdate --install-rosetta`) and Brother's DSmobile 620 driver
+- To build: Xcode and Swift 5.9+; building the driver also needs `just` and an Apple Developer team
 
 ## Build and run
 
@@ -59,15 +69,16 @@ A stable identity keeps macOS privacy grants between rebuilds.
 |------|---------|
 | `Sources/ScanCore` | Models, image pipeline, export, helper client (no UI) |
 | `Sources/DS620Scan` | SwiftUI app |
-| `helper/` | x86_64 TWAIN helper |
+| `driver/` | Native DriverKit extension, protocol library and driver app |
+| `helper/` | x86_64 TWAIN helper (fallback) |
 | `scripts/` | Build scripts |
 | `Tests/` | `ScanCoreTests` |
 
 ## Status
 
-Works end to end with a real scanner through the TWAIN helper. Untested on hardware: custom frame, long page, B5,
-business card, multi-sheet feeds and auto-scan. A native DriverKit engine is blocked on Apple's DriverKit
-user-client entitlement.
+Native driver scans end to end on Apple silicon Macs. Untested on hardware: custom frame, long page, B5,
+business card, multi-sheet feeds and auto-scan. Public distribution is waiting on Apple's DriverKit
+distribution entitlement and notarization.
 
 Not affiliated with Brother. "Brother" and "DSmobile" are trademarks of their owners.
 
