@@ -278,13 +278,39 @@ struct RestoreBar: View {
 
 struct MenuBarView: View {
     @Environment(AppModel.self) private var model
+
+    private var scanning: Bool { model.status == .scanning }
+    private var ledColor: Color {
+        model.error != nil || !model.deviceOnline ? Theme.danger : model.paperLoaded ? Theme.ok : Theme.warn
+    }
+    private var ledText: String {
+        if scanning { return "Scanning…" }
+        if model.error != nil { return "Error" }
+        if !model.deviceOnline { return "DS-620 offline" }
+        return model.paperLoaded ? "Paper detected" : "No paper, feed a page"
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Circle().fill(ledColor).frame(width: 8, height: 8)
+                Text(ledText).font(.system(size: 12, weight: .medium))
+            }
+            if let e = model.error {
+                Text(e).font(.system(size: 11)).foregroundStyle(Theme.danger).fixedSize(horizontal: false, vertical: true)
+            } else if !model.deviceOnline, let why = model.deviceDetail {
+                Text(why).font(.system(size: 11)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+            }
+            Rectangle().fill(Theme.line).frame(height: 1)
             Text("Quick scan").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.muted)
             ForEach(model.allProfiles) { p in
                 Button { model.select(profile: p.id); Task { await model.scan() } } label: {
-                    HStack { Text(p.name); Spacer(); Image(systemName: "scanner") }.frame(maxWidth: .infinity)
-                }.buttonStyle(GlassButton())
+                    HStack {
+                        Text(p.name); Spacer()
+                        if scanning && model.profileID == p.id { ProgressView().controlSize(.small) }
+                        else { Image(systemName: "scanner") }
+                    }.frame(maxWidth: .infinity)
+                }.buttonStyle(GlassButton()).disabled(scanning || !model.deviceOnline)
             }
             Rectangle().fill(Theme.line).frame(height: 1)
             HStack { Text("Batch"); Chip(text: "\(model.batch.pages.count) pages") }
@@ -295,6 +321,7 @@ struct MenuBarView: View {
             Button("Quit") { NSApplication.shared.terminate(nil) }.buttonStyle(.plain).foregroundStyle(Theme.muted)
         }
         .padding(14).frame(width: 240).themedSurface()
+        .task { model.startStatusPolling() }
     }
 }
 
