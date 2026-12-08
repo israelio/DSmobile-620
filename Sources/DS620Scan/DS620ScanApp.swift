@@ -14,6 +14,9 @@ struct DS620ScanApp: App {
         .defaultSize(width: 1040, height: 700)
         .windowStyle(.hiddenTitleBar)
         .commands {
+            CommandGroup(replacing: .appInfo) {
+                Button("About DS620 Scan") { showAbout() }
+            }
             CommandGroup(after: .newItem) {
                 Button("Open PDF…") { NotificationCenter.default.post(name: .openPDF, object: nil) }
                     .keyboardShortcut("o")
@@ -22,6 +25,15 @@ struct DS620ScanApp: App {
         MenuBarExtra("DS620", systemImage: "scanner") { MenuBarView().environment(model) }
             .menuBarExtraStyle(.window)
     }
+}
+
+/// The standard About panel; name, icon and version (1.00) come from the bundle's Info.plist.
+@MainActor private func showAbout() {
+    let credits = NSAttributedString(
+        string: "Scanner app and driver for the Brother DS-620 on Apple silicon Macs.\nNo Brother software or Rosetta needed.",
+        attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.secondaryLabelColor])
+    NSApp.orderFrontStandardAboutPanel(options: [.credits: credits, .applicationName: "DS620 Scan"])
+    NSApp.activate(ignoringOtherApps: true)
 }
 
 /// Picks the native engine when the DS620 driver app is present, else the Rosetta TWAIN helper, else the fake.
