@@ -148,8 +148,12 @@ public final class AppModel {
 
     private func ingest(_ raw: CGImage) {
         var img = raw
-        if settings.deskew { img = ImagePipeline.deskew(img) }    // before the crop so its edges are square
-        if settings.autoCrop { img = ImagePipeline.autoCrop(img) }
+        if profile.kind == .photo, settings.autoCrop, let fitted = ImagePipeline.fitPhoto(img) {
+            img = fitted                                         // cropped and straightened in one step
+        } else {
+            if settings.deskew { img = ImagePipeline.deskew(img) }    // before the crop so its edges are square
+            if settings.autoCrop { img = ImagePipeline.autoCrop(img) }
+        }
         if let target = rescanTarget {
             rescanTarget = nil
             batch.replace(id: target, with: img); status = .idle; return
