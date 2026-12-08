@@ -47,6 +47,10 @@ public protocol ScanEngine: Sendable {
     func calibrate() async throws
     /// Cheap poll of online/paper-sensor state. nil means the engine cannot tell.
     func status() async -> DeviceStatus?
+    /// True when the engine can install its own driver (first-run setup).
+    var canInstallDriver: Bool { get }
+    /// Installs/activates the driver; returns a message for the user.
+    func installDriver() async throws -> String
 }
 
 public extension ScanEngine {
