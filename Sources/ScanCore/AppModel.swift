@@ -154,8 +154,9 @@ public final class AppModel {
             rescanTarget = nil
             batch.replace(id: target, with: img); status = .idle; return
         }
-        // A blank back is still a back: skipping it would break front/back pairing.
-        if settings.skipBlank && !settings.bothSides && ImagePipeline.isBlank(img) { return }
+        // A blank back is still a back: skipping it would break front/back pairing. An ID card is small on a
+        // large white page, so it can look blank at the blank-check resolution.
+        if settings.skipBlank && !settings.bothSides && profile.kind != .idCard && ImagePipeline.isBlank(img) { return }
         if profile.kind == .idCard {
             if let front = idFront {
                 idFront = nil; status = .idle

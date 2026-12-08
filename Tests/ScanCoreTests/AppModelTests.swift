@@ -37,6 +37,14 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(m.batch.pages.count, 1)
     }
 
+    func testIDCardIsNeverSkippedAsBlank() async {
+        let m = model(FakeEngine(pages: [TestImages.solid(300, 200)]))
+        m.select(profile: Profile.builtIns.first { $0.kind == .idCard }!.id)
+        m.settings.autoCrop = false; m.settings.skipBlank = true
+        await m.scan()
+        XCTAssertEqual(m.status, .needsBack)
+    }
+
     func testIDCardMergesFrontAndBack() async {
         let m = model(FakeEngine(pages: [TestImages.solid(300, 200), TestImages.solid(300, 200)]))
         m.select(profile: Profile.builtIns.first { $0.kind == .idCard }!.id)
