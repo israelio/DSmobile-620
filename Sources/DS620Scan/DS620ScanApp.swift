@@ -5,7 +5,8 @@ import SwiftUI
 struct DS620ScanApp: App {
     @State private var model = AppModel(
         engine: EngineFactory.make(),
-        profiles: ProfileStore(url: URL.applicationSupportDirectory.appendingPathComponent("DS620 Scan/profiles.json")))
+        profiles: ProfileStore(url: URL.applicationSupportDirectory.appendingPathComponent("DS620 Scan/profiles.json")),
+        prefs: URL.applicationSupportDirectory.appendingPathComponent("DS620 Scan/settings.json"))
 
     var body: some Scene {
         WindowGroup("DS620 Scan") {

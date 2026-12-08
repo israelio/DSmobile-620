@@ -8,7 +8,7 @@ public enum ScanStatus: Equatable { case idle, scanning, needsBack }
 @MainActor
 public final class AppModel {
     public let batch = Batch()
-    public var settings = ScanSettings()
+    public var settings = ScanSettings() { didSet { if settings != oldValue { persistSettings() } } }
     public private(set) var profiles: ProfileStore
     public var profileID: UUID = Profile.builtIns[0].id
     public private(set) var status: ScanStatus = .idle
@@ -38,9 +38,21 @@ public final class AppModel {
     /// The one PDF the batch grew from; nil with zero or several imports, so Replace is only offered when unambiguous.
     public var sourcePDF: URL? { importedPDFs.count == 1 ? importedPDFs[0] : nil }
 
-    public init(engine: ScanEngine, profiles: ProfileStore, autosave: BatchStore = BatchStore()) {
-        self.engine = engine; self.profiles = profiles; self.autosave = autosave
+    /// Where per-profile setting changes and the last selected profile are kept; nil disables persistence.
+    private let prefsURL: URL?
+    private var overrides: [UUID: ScanSettings] = [:]
+    private var restoring = false
+
+    private struct Prefs: Codable { var lastProfile: UUID?; var overrides: [UUID: ScanSettings] = [:] }
+
+    public init(engine: ScanEngine, profiles: ProfileStore, autosave: BatchStore = BatchStore(), prefs: URL? = nil) {
+        self.engine = engine; self.profiles = profiles; self.autosave = autosave; prefsURL = prefs
         allProfiles = profiles.profiles
+        if let prefs, let data = try? Data(contentsOf: prefs), let saved = try? JSONDecoder().decode(Prefs.self, from: data) {
+            overrides = saved.overrides
+            if let id = saved.lastProfile, allProfiles.contains(where: { $0.id == id }) { select(profile: id) }
+            else { select(profile: profileID) }
+        }
         restorable = autosave.restore().count
         batch.onChange = { [weak self] in self?.persist() }
     }
@@ -53,7 +65,24 @@ public final class AppModel {
 
     public func select(profile id: UUID) {
         profileID = id
-        if let p = allProfiles.first(where: { $0.id == id }) { settings = p.settings }
+        restoring = true; defer { restoring = false }
+        if let p = allProfiles.first(where: { $0.id == id }) { settings = overrides[id] ?? p.settings }
+        savePrefs()
+    }
+
+    /// Remembers the user's changes to the selected profile; settings equal to the profile's own are not stored.
+    private func persistSettings() {
+        guard !restoring else { return }
+        if settings == profile.settings { overrides[profileID] = nil } else { overrides[profileID] = settings }
+        savePrefs()
+    }
+
+    private func savePrefs() {
+        guard let prefsURL else { return }
+        let live = Set(allProfiles.map(\.id))
+        let prefs = Prefs(lastProfile: profileID, overrides: overrides.filter { live.contains($0.key) })
+        try? FileManager.default.createDirectory(at: prefsURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        if let data = try? JSONEncoder().encode(prefs) { try? data.write(to: prefsURL, options: .atomic) }
     }
 
     /// Settings differ from the selected profile's saved ones.
@@ -61,14 +90,14 @@ public final class AppModel {
 
     public func saveProfile(named name: String, kind: PageKind? = nil) {
         let p = profiles.add(name: name, kind: kind ?? profile.kind, settings: settings)
-        allProfiles = profiles.profiles; profileID = p.id
+        allProfiles = profiles.profiles; profileID = p.id; persistSettings()
     }
 
     /// Writes the current settings into the selected user profile.
     public func updateCurrentProfile() {
         guard !profile.isBuiltIn else { return }
         profiles.update(id: profileID, kind: profile.kind, settings: settings)
-        allProfiles = profiles.profiles
+        allProfiles = profiles.profiles; persistSettings()
     }
 
     public func deleteCurrentProfile() {

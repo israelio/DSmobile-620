@@ -119,3 +119,30 @@ final class FeatureTests: XCTestCase {
         XCTAssertTrue(m.batch.pages.isEmpty)
     }
 }
+
+@MainActor
+final class SettingsPersistenceTests: XCTestCase {
+    private func model(_ dir: URL) -> AppModel {
+        AppModel(engine: FakeEngine(pages: []), profiles: ProfileStore(url: dir.appendingPathComponent("p.json")),
+                 autosave: BatchStore(dir: dir.appendingPathComponent("a")), prefs: dir.appendingPathComponent("s.json"))
+    }
+
+    func testChangesAndLastProfilePersist() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let m = model(dir)
+        XCTAssertTrue(m.settings.autoCrop); XCTAssertTrue(m.settings.deskew)
+        m.settings.autoCrop = false
+        let receipt = Profile.builtIns.first { $0.name == "Receipt" }!.id
+        m.select(profile: receipt)
+        XCTAssertTrue(m.settings.autoCrop)                     // other profile unaffected
+        m.settings.deskew = false
+        let m2 = model(dir)
+        XCTAssertEqual(m2.profileID, receipt)
+        XCTAssertFalse(m2.settings.deskew)
+        m2.select(profile: Profile.builtIns[0].id)
+        XCTAssertFalse(m2.settings.autoCrop)
+        m2.resetSettings()
+        XCTAssertTrue(model(dir).settings.autoCrop)            // reset clears the override
+    }
+}

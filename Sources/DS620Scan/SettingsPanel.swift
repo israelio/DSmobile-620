@@ -80,7 +80,7 @@ struct SettingsPanel: View {
                     Picker("Page", selection: s.idPaper) { ForEach(IDPaper.allCases, id: \.self) { Text($0.title).tag($0) } }.pickerStyle(.segmented)
                 }
             }
-            Toggle("Auto-crop", isOn: s.autoCrop); Toggle("Deskew", isOn: s.deskew)
+            Toggle("Auto-crop", isOn: s.autoCrop); Toggle("Auto-rotate (straighten)", isOn: s.deskew)
             Toggle("Skip blank pages", isOn: s.skipBlank).disabled(s.wrappedValue.bothSides); Toggle("OCR (searchable PDF)", isOn: s.ocr)
             Toggle("Both sides (manual flip)", isOn: s.bothSides).help("Scan fronts, flip the stack, scan backs")
             HStack {
