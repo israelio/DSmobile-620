@@ -126,6 +126,12 @@ Error Scanner::commandOnce(bool dataIn, const uint8_t* cdb, uint8_t cdbLength, u
         if (std::getenv("DS620_DEBUG")) {
             std::fprintf(stderr, "bad CSW: got %u bytes, signature %08x (want %08x), tag %u (want %u), status %u, data got %u\n",
                          statusBytes, status.signature, kCswSignature, status.tag, block.tag, status.status, transferred);
+            const uint8_t* raw = reinterpret_cast<const uint8_t*>(&status);
+            std::fprintf(stderr, "bad CSW raw:");
+            for (size_t i = 0; i < sizeof(status); ++i) std::fprintf(stderr, " %02x", raw[i]);
+            std::fprintf(stderr, "\ncdb:");
+            for (uint8_t i = 0; i < cdbLength; ++i) std::fprintf(stderr, " %02x", cdb[i]);
+            std::fprintf(stderr, " (%s, %u data bytes)\n", dataIn ? "in" : "out", dataLength);
         }
         return Error::Protocol;
     }
