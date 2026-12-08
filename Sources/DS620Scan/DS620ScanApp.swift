@@ -28,7 +28,7 @@ struct DS620ScanApp: App {
 }
 
 /// The standard About panel; name, icon and version (1.00) come from the bundle's Info.plist.
-@MainActor private func showAbout() {
+@MainActor func showAbout() {
     let credits = NSAttributedString(
         string: "Scanner app and driver for the Brother DS-620 on Apple silicon Macs.\nNo Brother software or Rosetta needed.",
         attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.secondaryLabelColor])

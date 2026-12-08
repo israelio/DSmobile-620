@@ -61,6 +61,8 @@ struct MainView: View {
             Text("DS620 Scan").font(.system(size: 15, weight: .bold))
             ProfilePills()
             Spacer()
+            Button { showAbout() } label: { Image(systemName: "info.circle") }
+                .buttonStyle(GlassButton()).help("About DS620 Scan")
             HStack(spacing: 7) {
                 Circle().fill(ledColor).frame(width: 8, height: 8).shadow(color: ledColor.opacity(0.9), radius: 5)
                 Text(ledText).font(.system(size: 12)).foregroundStyle(Theme.muted)
