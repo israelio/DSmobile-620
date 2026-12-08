@@ -122,7 +122,9 @@ Error Scanner::commandOnce(bool dataIn, const uint8_t* cdb, uint8_t cdbLength, u
         if (std::getenv("DS620_DEBUG")) std::fprintf(stderr, "stage csw failed: %d (data got %u)\n", static_cast<int>(error), transferred);
         return error;
     }
-    if (statusBytes != kCswSize || status.signature != kCswSignature || status.tag != block.tag) {
+    // Some units/ports return an otherwise valid CSW with a blanked signature; accept it when the tag matches.
+    const bool blankSignature = status.signature == 0 && status.tag == block.tag && statusBytes == kCswSize;
+    if (statusBytes != kCswSize || (status.signature != kCswSignature && !blankSignature) || status.tag != block.tag) {
         if (std::getenv("DS620_DEBUG")) {
             std::fprintf(stderr, "bad CSW: got %u bytes, signature %08x (want %08x), tag %u (want %u), status %u, data got %u\n",
                          statusBytes, status.signature, kCswSignature, status.tag, block.tag, status.status, transferred);
