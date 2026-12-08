@@ -57,3 +57,27 @@ final class FlipTests: XCTestCase {
         XCTAssertTrue(isBlack(r, x: 5, y: 5))
     }
 }
+
+final class ContentRectTests: XCTestCase {
+    private func image(bg: CGFloat, fg: CGFloat) -> CGImage {
+        let ctx = CGContext(data: nil, width: 400, height: 500, bitsPerComponent: 8, bytesPerRow: 0,
+                            space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)!
+        ctx.setFillColor(gray: bg, alpha: 1); ctx.fill(CGRect(x: 0, y: 0, width: 400, height: 500))
+        ctx.setFillColor(gray: fg, alpha: 1); ctx.fill(CGRect(x: 100, y: 150, width: 200, height: 250))   // y up: top-left origin 100..350
+        return ctx.makeImage()!
+    }
+
+    func testTrimsDarkAndLightBorders() {
+        for (bg, fg) in [(CGFloat(0.05), CGFloat(0.9)), (0.97, 0.3)] {
+            let r = ImagePipeline.contentRect(image(bg: bg, fg: fg))
+            XCTAssertNotNil(r)
+            guard let r else { continue }
+            XCTAssertEqual(r.minX, 0.25, accuracy: 0.02); XCTAssertEqual(r.maxX, 0.75, accuracy: 0.02)
+            XCTAssertEqual(r.minY, 0.2, accuracy: 0.02); XCTAssertEqual(r.maxY, 0.7, accuracy: 0.02)
+        }
+    }
+
+    func testNoBorderGivesNil() {
+        XCTAssertNil(ImagePipeline.contentRect(image(bg: 0.5, fg: 0.5)))
+    }
+}

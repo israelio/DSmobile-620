@@ -67,7 +67,7 @@ struct StagePreview: View {
     private var controls: some View {
         HStack(spacing: 4) {
             if canCrop && !cropping {
-                Button { reset(); crop.reset(aspect: fitAspect); cropping = true } label: { Image(systemName: "crop") }.help("Crop")
+                Button { reset(); crop.reset(aspect: fitAspect, image: ImagePipeline.render(page)); cropping = true } label: { Image(systemName: "crop") }.help("Crop")
             }
             Button { setZoom(zoom / 1.5) } label: { Image(systemName: "minus.magnifyingglass") }.disabled(zoom <= Self.range.lowerBound)
             Button { reset() } label: { Text("\(Int(zoom * 100))%").frame(minWidth: 38) }.help("Reset zoom")

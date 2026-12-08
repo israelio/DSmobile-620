@@ -34,7 +34,7 @@ struct EditorSheet: View {
                             cropping = false
                         }, cancel: { cropping = false })
                     } else {
-                        Button("Crop") { crop.reset(aspect: CGFloat(r.width) / CGFloat(r.height)); cropping = true }
+                        Button("Crop") { crop.reset(aspect: CGFloat(r.width) / CGFloat(r.height), image: r); cropping = true }
                     }
                     Button("Rescan") {
                         model.rescanTarget = current

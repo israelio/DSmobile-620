@@ -10,8 +10,9 @@ struct CropState: Equatable {
     /// Wanted width / height in pixels, or nil when free.
     var ratio: CGFloat? { preset.ratio.map { portrait ? 1 / $0 : $0 } }
 
-    mutating func reset(aspect: CGFloat) {
-        rect = CGRect(x: 0.05, y: 0.05, width: 0.9, height: 0.9)
+    /// Starts from the detected content bounds when `image` has a border to trim, else a centred default.
+    mutating func reset(aspect: CGFloat, image: CGImage? = nil) {
+        rect = image.flatMap { ImagePipeline.contentRect($0) } ?? CGRect(x: 0.05, y: 0.05, width: 0.9, height: 0.9)
         rect = CropMath.refit(rect, ratio: ratio, imageAspect: aspect)
     }
 
