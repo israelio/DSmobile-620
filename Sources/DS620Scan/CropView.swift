@@ -17,6 +17,13 @@ struct CropState: Equatable {
         rect = CropMath.refit(rect, ratio: ratio, imageAspect: aspect)
     }
 
+    /// The image turned a quarter: the box turns with it.
+    mutating func rotate(clockwise: Bool) {
+        let r = rect
+        rect = clockwise ? CGRect(x: 1 - r.maxY, y: r.minX, width: r.height, height: r.width)
+                         : CGRect(x: r.minY, y: 1 - r.maxX, width: r.height, height: r.width)
+    }
+
     mutating func choose(_ p: CropPreset, aspect: CGFloat) {
         preset = p
         rect = CropMath.refit(rect, ratio: ratio, imageAspect: aspect)
@@ -32,6 +39,7 @@ struct CropState: Equatable {
 struct CropControls: View {
     @Binding var state: CropState
     let aspect: CGFloat
+    var rotate: ((Bool) -> Void)?
     let apply: () -> Void
     let cancel: () -> Void
 
@@ -43,6 +51,10 @@ struct CropControls: View {
             Button { state.togglePortrait(aspect: aspect) } label: {
                 Image(systemName: state.portrait ? "rectangle.portrait" : "rectangle")
             }.disabled(state.preset.ratio == nil).help("Swap portrait / landscape")
+            if let rotate {
+                Button { rotate(false) } label: { Image(systemName: "rotate.left") }.help("Rotate left")
+                Button { rotate(true) } label: { Image(systemName: "rotate.right") }.help("Rotate right")
+            }
             Button("Apply crop", action: apply).buttonStyle(GlassButton(prominent: true))
             Button("Cancel", action: cancel)
         }

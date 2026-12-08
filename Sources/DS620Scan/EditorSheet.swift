@@ -24,8 +24,8 @@ struct EditorSheet: View {
                     Text("Page \(i + 1) of \(model.batch.pages.count)")
                     Button { step(1) } label: { Image(systemName: "chevron.right") }.disabled(i == model.batch.pages.count - 1)
                     Spacer()
-                    Button { model.batch.rotate([current], by: -90) } label: { Image(systemName: "rotate.left") }
-                    Button { model.batch.rotate([current], by: 90) } label: { Image(systemName: "rotate.right") }
+                    Button { model.batch.rotate([current], by: -90); if cropping { crop.rotate(clockwise: false) } } label: { Image(systemName: "rotate.left") }
+                    Button { model.batch.rotate([current], by: 90); if cropping { crop.rotate(clockwise: true) } } label: { Image(systemName: "rotate.right") }
                     Button { flip(horizontal: true) } label: { Image(systemName: "arrow.left.and.right.righttriangle.left.righttriangle.right") }.help("Mirror horizontally")
                     Button { flip(horizontal: false) } label: { Image(systemName: "arrow.up.and.down.righttriangle.up.righttriangle.down") }.help("Mirror vertically")
                     if cropping {

@@ -51,7 +51,9 @@ struct StagePreview: View {
             .overlay(alignment: .topTrailing) { controls }
             .overlay(alignment: .bottom) {
                 if cropping {
-                    CropControls(state: $crop, aspect: fit.width / fit.height, apply: {
+                    CropControls(state: $crop, aspect: fit.width / fit.height, rotate: { cw in
+                        model.batch.rotate([page.id], by: cw ? 90 : -90); crop.rotate(clockwise: cw)
+                    }, apply: {
                         model.batch.crop(id: page.id, to: crop.rect); cropping = false
                     }, cancel: { cropping = false })
                     .padding(8).background(.black.opacity(0.7), in: Capsule()).padding(10)
