@@ -52,16 +52,23 @@ struct CropControls: View {
 struct CropOverlay: View {
     @Binding var state: CropState
     let aspect: CGFloat
+    /// Preview zoom and pan (the clamped offset); the overlay follows the zoomed image. Drags that start outside the
+    /// box pan the view while zoomed in, and draw a new box otherwise.
+    var zoom: CGFloat = 1
+    var pan: Binding<CGSize> = .constant(.zero)
     @State private var mode: Mode?
+    @State private var panStart = CGSize.zero
 
-    private enum Mode { case move(CGRect), resize(anchor: CGPoint), draw }
+    private enum Mode { case move(CGRect), resize(anchor: CGPoint), draw, pan }
 
     var body: some View {
         GeometryReader { g in
-            let fit = g.size.width / g.size.height > aspect
+            let base = g.size.width / g.size.height > aspect
                 ? CGSize(width: g.size.height * aspect, height: g.size.height)
                 : CGSize(width: g.size.width, height: g.size.width / aspect)
-            let origin = CGPoint(x: (g.size.width - fit.width) / 2, y: (g.size.height - fit.height) / 2)
+            let fit = CGSize(width: base.width * zoom, height: base.height * zoom)
+            let origin = CGPoint(x: (g.size.width - fit.width) / 2 + pan.wrappedValue.width,
+                                 y: (g.size.height - fit.height) / 2 + pan.wrappedValue.height)
             let r = state.rect
             let box = CGRect(x: origin.x + r.minX * fit.width, y: origin.y + r.minY * fit.height,
                              width: r.width * fit.width, height: r.height * fit.height)
@@ -77,8 +84,14 @@ struct CropOverlay: View {
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 0).onChanged { v in
                 func frac(_ pt: CGPoint) -> CGPoint { CGPoint(x: (pt.x - origin.x) / fit.width, y: (pt.y - origin.y) / fit.height) }
-                if mode == nil { mode = start(at: v.startLocation, box: box, frac: frac) }
+                if mode == nil {
+                    mode = start(at: v.startLocation, box: box, frac: frac)
+                    if case .draw = mode, zoom > 1 { mode = .pan }
+                    panStart = pan.wrappedValue
+                }
                 switch mode {
+                case .pan:
+                    pan.wrappedValue = CGSize(width: panStart.width + v.translation.width, height: panStart.height + v.translation.height)
                 case .move(let from):
                     state.rect = CropMath.move(from, by: CGSize(width: v.translation.width / fit.width, height: v.translation.height / fit.height))
                 case .resize(let anchor):
@@ -88,6 +101,7 @@ struct CropOverlay: View {
                 case nil: break
                 }
             }.onEnded { _ in mode = nil })
+            .clipped()
         }
     }
 

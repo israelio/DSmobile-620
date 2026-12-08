@@ -41,7 +41,13 @@ struct StagePreview: View {
             }.onEnded { _ in pinchStart = nil })
             .onTapGesture(count: 2) { reset() }
             .background(ScrollZoom { dy in setZoom(zoom * exp(dy * 0.05)) })
-            .overlay { if cropping { CropOverlay(state: $crop, aspect: fit.width / fit.height) } }
+            .overlay {
+                if cropping {
+                    CropOverlay(state: $crop, aspect: fit.width / fit.height, zoom: zoom,
+                                pan: Binding(get: { clamped(pan, fit: fit, in: g.size) },
+                                             set: { pan = clamped($0, fit: fit, in: g.size); dragStart = pan }))
+                }
+            }
             .overlay(alignment: .topTrailing) { controls }
             .overlay(alignment: .bottom) {
                 if cropping {
@@ -87,7 +93,6 @@ struct StagePreview: View {
     }
 
     private func setZoom(_ z: Double) {
-        if cropping { return }                                // crop works on the fitted image
         zoom = min(max(z, Self.range.lowerBound), Self.range.upperBound)
         if zoom == 1 { pan = .zero; dragStart = .zero }
     }
