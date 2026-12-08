@@ -202,9 +202,11 @@ kern_return_t DS620Driver::AbortPipes() {
     kern_return_t inResult = kIOReturnSuccess;
     if (ivars->pipeOut != nullptr) {
         outResult = ivars->pipeOut->Abort(0, kIOReturnAborted, nullptr);
+        ivars->pipeOut->ClearStall(true);
     }
     if (ivars->pipeIn != nullptr) {
         inResult = ivars->pipeIn->Abort(0, kIOReturnAborted, nullptr);
+        ivars->pipeIn->ClearStall(true);
     }
     return outResult != kIOReturnSuccess ? outResult : inResult;
 }

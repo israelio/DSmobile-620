@@ -5,9 +5,9 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleExecutable</key>
-	<string>dev.dsmobile620.driver</string>
+	<string>com.ohadisraeli.ds620.driver</string>
 	<key>CFBundleIdentifier</key>
-	<string>dev.dsmobile620.driver</string>
+	<string>com.ohadisraeli.ds620.driver</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
@@ -17,37 +17,25 @@
 	<key>CFBundleShortVersionString</key>
 	<string>1.0</string>
 	<key>CFBundleVersion</key>
-	<string>7</string>
-	<key>OSBundleUsageDescription</key>
-	<string>Claims the Brother DS-620 USB interface and exposes its bulk pipes.</string>
-	<key>NSSystemExtensionUsageDescription</key>
-	<string>Claims the Brother DS-620 USB interface and exposes its bulk pipes.</string>
+	<string>21</string>
 	<key>IOKitPersonalities</key>
 	<dict>
 		<key>DS620Driver</key>
 		<dict>
 			<key>CFBundleIdentifier</key>
-			<string>dev.dsmobile620.driver</string>
+			<string>com.ohadisraeli.ds620.driver</string>
 			<key>CFBundleIdentifierKernel</key>
 			<string>com.apple.kpi.iokit</string>
 			<key>IOClass</key>
 			<string>IOUserService</string>
+			<key>IOMatchCategory</key>
+			<string>com.ohadisraeli.ds620.driver</string>
+			<key>IOProviderClass</key>
+			<string>IOUSBHostInterface</string>
 			<key>IOUserClass</key>
 			<string>DS620Driver</string>
 			<key>IOUserServerName</key>
-			<string>dev.dsmobile620.driver</string>
-			<key>IOProviderClass</key>
-			<string>IOUSBHostInterface</string>
-			<key>idVendor</key>
-			<integer>1273</integer>
-			<key>idProduct</key>
-			<integer>24800</integer>
-			<key>bInterfaceNumber</key>
-			<integer>0</integer>
-			<key>bConfigurationValue</key>
-			<integer>1</integer>
-			<key>bcdDevice</key>
-			<integer>256</integer>
+			<string>com.ohadisraeli.ds620.driver</string>
 			<key>UserClientProperties</key>
 			<dict>
 				<key>IOClass</key>
@@ -55,7 +43,21 @@
 				<key>IOUserClass</key>
 				<string>DS620UserClient</string>
 			</dict>
+			<key>bConfigurationValue</key>
+			<integer>1</integer>
+			<key>bInterfaceNumber</key>
+			<integer>0</integer>
+			<key>bcdDevice</key>
+			<integer>256</integer>
+			<key>idProduct</key>
+			<integer>24800</integer>
+			<key>idVendor</key>
+			<integer>1273</integer>
 		</dict>
 	</dict>
+	<key>NSSystemExtensionUsageDescription</key>
+	<string>Claims the Brother DS-620 USB interface and exposes its bulk pipes.</string>
+	<key>OSBundleUsageDescription</key>
+	<string>Claims the Brother DS-620 USB interface and exposes its bulk pipes.</string>
 </dict>
 </plist>

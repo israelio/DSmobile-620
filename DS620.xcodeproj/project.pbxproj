@@ -15,7 +15,7 @@
 		E100000000000000000000A6 /* CoreFoundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E10000000000000000000042 /* CoreFoundation.framework */; };
 		E100000000000000000000A8 /* activate.mm in Sources */ = {isa = PBXBuildFile; fileRef = E10000000000000000000026 /* activate.mm */; };
 		E100000000000000000000A9 /* SystemExtensions.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E10000000000000000000044 /* SystemExtensions.framework */; };
-		E100000000000000000000A7 /* dev.dsmobile620.driver.dext in Embed System Extensions */ = {isa = PBXBuildFile; fileRef = E10000000000000000000011 /* dev.dsmobile620.driver.dext */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		E100000000000000000000A7 /* com.ohadisraeli.ds620.driver.dext in Embed System Extensions */ = {isa = PBXBuildFile; fileRef = E10000000000000000000011 /* com.ohadisraeli.ds620.driver.dext */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		E100000000000000000000B1 /* DS620Driver.cpp in Sources */ = {isa = PBXBuildFile; fileRef = E10000000000000000000031 /* DS620Driver.cpp */; };
 		E100000000000000000000B2 /* DS620Driver.iig in Sources */ = {isa = PBXBuildFile; fileRef = E10000000000000000000032 /* DS620Driver.iig */; };
 		E100000000000000000000B3 /* DS620UserClient.cpp in Sources */ = {isa = PBXBuildFile; fileRef = E10000000000000000000033 /* DS620UserClient.cpp */; };
@@ -40,7 +40,7 @@
 			dstPath = "$(SYSTEM_EXTENSIONS_FOLDER_PATH)";
 			dstSubfolderSpec = 16;
 			files = (
-				E100000000000000000000A7 /* dev.dsmobile620.driver.dext in Embed System Extensions */,
+				E100000000000000000000A7 /* com.ohadisraeli.ds620.driver.dext in Embed System Extensions */,
 			);
 			name = "Embed System Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -49,7 +49,7 @@
 
 /* Begin PBXFileReference section */
 		E10000000000000000000010 /* DS620.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = DS620.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		E10000000000000000000011 /* dev.dsmobile620.driver.dext */ = {isa = PBXFileReference; explicitFileType = "wrapper.driver-extension"; includeInIndex = 0; path = dev.dsmobile620.driver.dext; sourceTree = BUILT_PRODUCTS_DIR; };
+		E10000000000000000000011 /* com.ohadisraeli.ds620.driver.dext */ = {isa = PBXFileReference; explicitFileType = "wrapper.driver-extension"; includeInIndex = 0; path = com.ohadisraeli.ds620.driver.dext; sourceTree = BUILT_PRODUCTS_DIR; };
 		E10000000000000000000021 /* main.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = main.cpp; sourceTree = "<group>"; };
 		E10000000000000000000022 /* dext_transport.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = dext_transport.cpp; sourceTree = "<group>"; };
 		E10000000000000000000023 /* scanner.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = scanner.cpp; sourceTree = "<group>"; };
@@ -148,7 +148,7 @@
 			isa = PBXGroup;
 			children = (
 				E10000000000000000000010 /* DS620.app */,
-				E10000000000000000000011 /* dev.dsmobile620.driver.dext */,
+				E10000000000000000000011 /* com.ohadisraeli.ds620.driver.dext */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -197,7 +197,7 @@
 			);
 			name = DS620Driver;
 			productName = DS620Driver;
-			productReference = E10000000000000000000011 /* dev.dsmobile620.driver.dext */;
+			productReference = E10000000000000000000011 /* com.ohadisraeli.ds620.driver.dext */;
 			productType = "com.apple.product-type.driver-extension";
 		};
 /* End PBXNativeTarget section */
@@ -327,7 +327,7 @@
 				CODE_SIGN_ENTITLEMENTS = app/DS620App.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 7;
-				DEVELOPMENT_TEAM = VY6Z4HCFG3;
+				DEVELOPMENT_TEAM = 7ZGBG87BM3;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				HEADER_SEARCH_PATHS = (
@@ -341,7 +341,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = dev.dsmobile620.app;
+				PRODUCT_BUNDLE_IDENTIFIER = com.ohadisraeli.ds620.app;
 				PRODUCT_NAME = DS620;
 			};
 			name = Debug;
@@ -352,7 +352,7 @@
 				CODE_SIGN_ENTITLEMENTS = app/DS620App.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 7;
-				DEVELOPMENT_TEAM = VY6Z4HCFG3;
+				DEVELOPMENT_TEAM = 7ZGBG87BM3;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				HEADER_SEARCH_PATHS = (
@@ -366,7 +366,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = dev.dsmobile620.app;
+				PRODUCT_BUNDLE_IDENTIFIER = com.ohadisraeli.ds620.app;
 				PRODUCT_NAME = DS620;
 			};
 			name = Release;
@@ -378,7 +378,7 @@
 				CODE_SIGN_ENTITLEMENTS = dext/DS620Driver.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 7;
-				DEVELOPMENT_TEAM = VY6Z4HCFG3;
+				DEVELOPMENT_TEAM = 7ZGBG87BM3;
 				DRIVERKIT_DEPLOYMENT_TARGET = 25.6;
 				GCC_ENABLE_CPP_EXCEPTIONS = NO;
 				GCC_ENABLE_CPP_RTTI = NO;
@@ -389,7 +389,7 @@
 				);
 				INFOPLIST_FILE = dext/Info.plist;
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = dev.dsmobile620.driver;
+				PRODUCT_BUNDLE_IDENTIFIER = com.ohadisraeli.ds620.driver;
 				PRODUCT_NAME = "$(PRODUCT_BUNDLE_IDENTIFIER)";
 				SDKROOT = driverkit;
 				SKIP_INSTALL = YES;
@@ -403,7 +403,7 @@
 				CODE_SIGN_ENTITLEMENTS = dext/DS620Driver.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 7;
-				DEVELOPMENT_TEAM = VY6Z4HCFG3;
+				DEVELOPMENT_TEAM = 7ZGBG87BM3;
 				DRIVERKIT_DEPLOYMENT_TARGET = 25.6;
 				GCC_ENABLE_CPP_EXCEPTIONS = NO;
 				GCC_ENABLE_CPP_RTTI = NO;
@@ -414,7 +414,7 @@
 				);
 				INFOPLIST_FILE = dext/Info.plist;
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = dev.dsmobile620.driver;
+				PRODUCT_BUNDLE_IDENTIFIER = com.ohadisraeli.ds620.driver;
 				PRODUCT_NAME = "$(PRODUCT_BUNDLE_IDENTIFIER)";
 				SDKROOT = driverkit;
 				SKIP_INSTALL = YES;

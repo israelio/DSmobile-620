@@ -9,7 +9,7 @@
 
 namespace {
 
-NSString* const kExtensionId = @"dev.dsmobile620.driver";
+NSString* const kExtensionId = @"com.ohadisraeli.ds620.driver";
 
 }  // namespace
 
@@ -59,12 +59,18 @@ NSString* const kExtensionId = @"dev.dsmobile620.driver";
 
 namespace ds620 {
 
-Activation activateDriver(std::string& message) {
+namespace {
+
+Activation submit(bool deactivate, std::string& message) {
     @autoreleasepool {
         DS620ActivationDelegate* delegate = [DS620ActivationDelegate new];
         delegate.runLoop = CFRunLoopGetCurrent();
         OSSystemExtensionRequest* request =
-            [OSSystemExtensionRequest activationRequestForExtension:kExtensionId queue:dispatch_get_main_queue()];
+            deactivate
+                ? [OSSystemExtensionRequest deactivationRequestForExtension:kExtensionId
+                                                                      queue:dispatch_get_main_queue()]
+                : [OSSystemExtensionRequest activationRequestForExtension:kExtensionId
+                                                                    queue:dispatch_get_main_queue()];
         request.delegate = delegate;
         [[OSSystemExtensionManager sharedManager] submitRequest:request];
         while (!delegate.done) {
@@ -82,5 +88,11 @@ Activation activateDriver(std::string& message) {
         return Activation::Completed;
     }
 }
+
+}  // namespace
+
+Activation activateDriver(std::string& message) { return submit(false, message); }
+
+Activation deactivateDriver(std::string& message) { return submit(true, message); }
 
 }  // namespace ds620

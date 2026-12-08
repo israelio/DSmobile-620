@@ -14,4 +14,7 @@ enum class Activation {
 // the request finishes. User approval leaves this call blocked.
 Activation activateDriver(std::string& message);
 
+// Asks macOS to deactivate the extension so another driver can claim the scanner.
+Activation deactivateDriver(std::string& message);
+
 }  // namespace ds620

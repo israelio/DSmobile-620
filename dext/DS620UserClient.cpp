@@ -253,5 +253,8 @@ kern_return_t DS620UserClient::ExternalMethod(uint64_t selector, IOUserClientMet
     if (ivars == nullptr || ivars->driver == nullptr) {
         return kIOReturnNotReady;
     }
-    return IOUserClient::ExternalMethod(selector, arguments, kMethods, ivars->driver, nullptr);
+    if (selector >= kMethodCount) {
+        return kIOReturnBadArgument;
+    }
+    return IOUserClient::ExternalMethod(selector, arguments, &kMethods[selector], ivars->driver, nullptr);
 }

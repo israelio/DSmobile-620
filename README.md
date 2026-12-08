@@ -10,7 +10,7 @@ The DS-620 uses USB mass storage as a pipe and the Avision SCSI scanner command 
 
 | Path | Role |
 |---|---|
-| `dext/` | DriverKit extension `dev.dsmobile620.driver`. Bulk out, bulk in, and abort. |
+| `dext/` | DriverKit extension `com.ohadisraeli.ds620.driver`. Bulk out, bulk in, and abort. |
 | `protocol/` | C++ library. `Scanner::inquiry` speaks SCSI INQUIRY over bulk-only transport. |
 | `app/` | `DS620` command-line tool inside an app bundle. |
 

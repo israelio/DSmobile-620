@@ -66,7 +66,7 @@ Entitlements, from a paid Apple Developer profile:
 
 - dext: `com.apple.developer.driverkit`, `com.apple.developer.driverkit.transport.usb`. The development profile grants `idVendor` as the string `*`. The signed entitlement has to use that same string or amfid rejects the dext at launch with "No matching profile found" for the USB transport entitlement. The personality, not the entitlement, limits the match to vendor `1273`.
 - app: `com.apple.developer.system-extension.install`
-- dext also has `com.apple.developer.driverkit.allow-any-userclient-access`, which the development profile grants. On this Mac that is not enough: `mac_iokit_check_open_service` rejects `IOServiceOpen` with `kIOReturnNotPermitted` before the dext entitlement is consulted. The app needs `com.apple.developer.driverkit.userclient-access` listing `dev.dsmobile620.driver`, and Apple has to assign that capability to the app id before a profile can contain it.
+- dext also has `com.apple.developer.driverkit.allow-any-userclient-access`, which the development profile grants. On this Mac that is not enough: `mac_iokit_check_open_service` rejects `IOServiceOpen` with `kIOReturnNotPermitted` before the dext entitlement is consulted. The app needs `com.apple.developer.driverkit.userclient-access` listing `com.ohadisraeli.ds620.driver`, and Apple has to assign that capability to the app id before a profile can contain it.
 
 `systemextensionsctl developer on` only skips the same-version replacement check, and on this OS it refuses to run while System Integrity Protection is enabled. It does not grant DriverKit entitlements. A free Apple ID, ad-hoc signature, or SIP change does not substitute for the profile.
 
@@ -77,8 +77,8 @@ Entitlements, from a paid Apple Developer profile:
 One repo, three pieces:
 
 - `protocol/` is the IOKit-free C++ library. `Scanner::inquiry` speaks SCSI INQUIRY over bulk-only transport. `just build protocol` compiles it and runs it against `SimulatedTransport`.
-- `dext/` is the DriverKit extension (`dev.dsmobile620.driver`). It matches interface `04f9:60e0` class 8 / subclass 6 / protocol 80 and exposes bulk out, bulk in, and abort. `just build dext` compiles it.
-- `app/` is the `DS620` app target. `inquiry --mock` uses the simulator. `inquiry` submits an `OSSystemExtensionRequest` for `dev.dsmobile620.driver`, waits for approval, then opens the dext user client. `just build app` builds the app and embeds the dext.
+- `dext/` is the DriverKit extension (`com.ohadisraeli.ds620.driver`). It matches interface `04f9:60e0` class 8 / subclass 6 / protocol 80 and exposes bulk out, bulk in, and abort. `just build dext` compiles it.
+- `app/` is the `DS620` app target. `inquiry --mock` uses the simulator. `inquiry` submits an `OSSystemExtensionRequest` for `com.ohadisraeli.ds620.driver`, waits for approval, then opens the dext user client. `just build app` builds the app and embeds the dext.
 
 `DS620.xcodeproj` is what `just build app` and `just build dext` call. The app deployment target is macOS 26.6. The dext deployment target is DriverKit 25.6: on this Mac the running system extensions are 25.6, and Xcode 27.2 rewrites a DriverKit 26.x target into 27.x, which will not load here. With no development team selected, those two recipes compile without code signing.
 
