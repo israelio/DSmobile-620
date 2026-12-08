@@ -95,6 +95,10 @@ struct CropOverlay: View {
             let box = CGRect(x: origin.x + r.minX * fit.width, y: origin.y + r.minY * fit.height,
                              width: r.width * fit.width, height: r.height * fit.height)
             ZStack {
+                if abs(state.angle) > 0.05 {      // tilted image spills past the page: show it, dimmed
+                    Path { p in p.addRect(CGRect(origin: .zero, size: g.size)); p.addRect(CGRect(origin: origin, size: fit)) }
+                        .fill(Color.black.opacity(0.35), style: FillStyle(eoFill: true))
+                }
                 Path { p in p.addRect(CGRect(origin: origin, size: fit)); p.addRect(box) }
                     .fill(Color.black.opacity(0.5), style: FillStyle(eoFill: true))
                 Rectangle().stroke(Theme.cyan, lineWidth: 2).frame(width: box.width, height: box.height)

@@ -24,7 +24,7 @@ struct StagePreview: View {
                     Image(nsImage: image).resizable().interpolation(.high)
                         .rotationEffect(.degrees(cropping ? crop.angle : 0))
                         .frame(width: fit.width, height: fit.height)
-                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                        .clipShape(cropping && abs(crop.angle) > 0.05 ? AnyShape(Rectangle().inset(by: -5000)) : AnyShape(RoundedRectangle(cornerRadius: 6)))
                         .shadow(color: .black.opacity(0.5), radius: 10, y: 4)
                         .scaleEffect(zoom).offset(clamped(pan, fit: fit, in: g.size))
                 }
