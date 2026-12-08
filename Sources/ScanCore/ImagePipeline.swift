@@ -64,10 +64,19 @@ public enum ImagePipeline {
     /// Rotates clockwise by any angle about the centre, keeping the canvas size. The exposed corners get the
     /// image's background (white for light images, black for dark ones).
     public static func rotate(_ img: CGImage, angle degrees: Double) -> CGImage {
-        guard abs(degrees.truncatingRemainder(dividingBy: 360)) > 0.01,
-              let ctx = CGContext(data: nil, width: img.width, height: img.height, bitsPerComponent: 8, bytesPerRow: 0, space: rgb,
-                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return img }
+        rotateCrop(img, angle: degrees, to: CropMath.unit)
+    }
+
+    /// Rotates by `degrees` about the image centre, then cuts `r` (fractions of the unrotated image, origin top-left). `r` may
+    /// reach past the image, so a tilted image can be cropped beyond its original frame; uncovered pixels get the background.
+    public static func rotateCrop(_ img: CGImage, angle degrees: Double, to r: CGRect) -> CGImage {
         let w = CGFloat(img.width), h = CGFloat(img.height)
+        let ow = Int((r.width * w).rounded()), oh = Int((r.height * h).rounded())
+        let tilted = abs(degrees.truncatingRemainder(dividingBy: 360)) > 0.01
+        if !tilted { return CropMath.unit.contains(r) ? crop(img, to: r) : img }
+        guard ow >= 8, oh >= 8,
+              let ctx = CGContext(data: nil, width: ow, height: oh, bitsPerComponent: 8, bytesPerRow: 0, space: rgb,
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return img }
         var avg = [UInt8](repeating: 255, count: 4)
         if let one = CGContext(data: &avg, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: rgb,
                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) {
@@ -75,8 +84,10 @@ public enum ImagePipeline {
             one.draw(img, in: CGRect(x: 0, y: 0, width: 1, height: 1))
         }
         ctx.setFillColor(gray: (Int(avg[0]) + Int(avg[1]) + Int(avg[2])) / 3 > 128 ? 1 : 0, alpha: 1)
-        ctx.fill(CGRect(x: 0, y: 0, width: w, height: h))
+        ctx.fill(CGRect(x: 0, y: 0, width: ow, height: oh))
         ctx.interpolationQuality = .high
+        // Output origin is the crop's bottom-left (CG's y is up); the image centre sits at (w/2, h/2) in image space.
+        ctx.translateBy(x: -r.minX * w, y: -(1 - r.maxY) * h)
         ctx.translateBy(x: w / 2, y: h / 2)
         ctx.rotate(by: -CGFloat(degrees) * .pi / 180)      // CG's positive angle is counter-clockwise
         ctx.translateBy(x: -w / 2, y: -h / 2)

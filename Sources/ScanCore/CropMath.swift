@@ -4,17 +4,27 @@ import CoreGraphics
 /// width / height in pixels (nil = free); `imageAspect` is image width / height in pixels.
 public enum CropMath {
     public static let minSize: CGFloat = 0.03
+    public static let unit = CGRect(x: 0, y: 0, width: 1, height: 1)
+
+    /// Area a crop may cover when the image is tilted by `degrees`: the bounding box of the rotated image, as fractions of the
+    /// original (so it extends past 0...1).
+    public static func tiltedBounds(degrees: Double, imageAspect: CGFloat) -> CGRect {
+        let a = degrees * .pi / 180, c = CGFloat(abs(cos(a))), s = CGFloat(abs(sin(a)))
+        let w = c + s / imageAspect, h = s * imageAspect + c
+        return CGRect(x: 0.5 - w / 2, y: 0.5 - h / 2, width: w, height: h)
+    }
 
     /// Rect spanned by a fixed corner `anchor` and a moving point `p`, both clamped to the image. With a ratio the
     /// rect grows from the anchor toward `p` as large as fits inside both the pointer box and the image.
-    public static func rect(anchor: CGPoint, to p: CGPoint, ratio: CGFloat?, imageAspect: CGFloat) -> CGRect {
-        let a = clamp(anchor), q = clamp(p)
+    public static func rect(anchor: CGPoint, to p: CGPoint, ratio: CGFloat?, imageAspect: CGFloat,
+                              bounds: CGRect = unit) -> CGRect {
+        let a = clamp(anchor, bounds), q = clamp(p, bounds)
         guard let ratio, ratio > 0, imageAspect > 0 else {
             return CGRect(x: min(a.x, q.x), y: min(a.y, q.y), width: abs(q.x - a.x), height: abs(q.y - a.y))
         }
         let k = imageAspect / ratio                         // height fraction per unit of width fraction
         let right = q.x >= a.x, down = q.y >= a.y
-        let availW = right ? 1 - a.x : a.x, availH = down ? 1 - a.y : a.y
+        let availW = right ? bounds.maxX - a.x : a.x - bounds.minX, availH = down ? bounds.maxY - a.y : a.y - bounds.minY
         let w = max(0, min(max(abs(q.x - a.x), abs(q.y - a.y) / k), availW, availH / k))
         let h = w * k
         return CGRect(x: right ? a.x : a.x - w, y: down ? a.y : a.y - h, width: w, height: h)
@@ -31,13 +41,16 @@ public enum CropMath {
         return CGRect(x: x, y: y, width: w, height: h)
     }
 
-    /// Moves `r` by `d`, keeping it inside the image.
-    public static func move(_ r: CGRect, by d: CGSize) -> CGRect {
-        CGRect(x: min(max(r.minX + d.width, 0), 1 - r.width), y: min(max(r.minY + d.height, 0), 1 - r.height),
+    /// Moves `r` by `d`, keeping it inside `bounds`.
+    public static func move(_ r: CGRect, by d: CGSize, bounds: CGRect = unit) -> CGRect {
+        CGRect(x: min(max(r.minX + d.width, bounds.minX), bounds.maxX - r.width),
+               y: min(max(r.minY + d.height, bounds.minY), bounds.maxY - r.height),
                width: r.width, height: r.height)
     }
 
-    private static func clamp(_ p: CGPoint) -> CGPoint { CGPoint(x: min(1, max(0, p.x)), y: min(1, max(0, p.y))) }
+    private static func clamp(_ p: CGPoint, _ b: CGRect) -> CGPoint {
+        CGPoint(x: min(b.maxX, max(b.minX, p.x)), y: min(b.maxY, max(b.minY, p.y)))
+    }
 }
 
 /// Standard crop shapes offered in the UI.

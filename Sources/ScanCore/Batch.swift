@@ -76,8 +76,7 @@ public final class Batch {
         var p = pages[i]
         var img = p.settings.mirror ? ImagePipeline.mirror(p.raw) : p.raw
         img = ImagePipeline.rotate(img, degrees: ImagePipeline.totalRotation(p))
-        img = ImagePipeline.rotate(img, angle: angle)
-        p.raw = ImagePipeline.crop(img, to: rect)
+        p.raw = abs(angle) > 0.01 ? ImagePipeline.rotateCrop(img, angle: angle, to: rect) : ImagePipeline.crop(img, to: rect)
         p.settings.mirror = false; p.settings.rotation = 0; p.rotation = 0
         let new = UUID(); p.id = new
         pages[i] = p

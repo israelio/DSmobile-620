@@ -91,15 +91,24 @@ struct CropOverlay: View {
             let fit = CGSize(width: base.width * zoom, height: base.height * zoom)
             let origin = CGPoint(x: (g.size.width - fit.width) / 2 + pan.wrappedValue.width,
                                  y: (g.size.height - fit.height) / 2 + pan.wrappedValue.height)
+            // A tilted image may be cropped past the page edge, as far as the rotated image and the view reach.
+            let bounds: CGRect = {
+                guard abs(state.angle) > 0.05 else { return CropMath.unit }
+                let t = CropMath.tiltedBounds(degrees: state.angle, imageAspect: aspect)
+                let vis = CGRect(x: -origin.x / fit.width, y: -origin.y / fit.height,
+                                 width: g.size.width / fit.width, height: g.size.height / fit.height)
+                let i = t.intersection(vis)
+                return i.isNull || i.width < 0.05 || i.height < 0.05 ? CropMath.unit : i.union(CropMath.unit.intersection(vis))
+            }()
             let r = state.rect
             let box = CGRect(x: origin.x + r.minX * fit.width, y: origin.y + r.minY * fit.height,
                              width: r.width * fit.width, height: r.height * fit.height)
             ZStack {
-                if abs(state.angle) > 0.05 {      // tilted image spills past the page: show it, dimmed
-                    Path { p in p.addRect(CGRect(origin: .zero, size: g.size)); p.addRect(CGRect(origin: origin, size: fit)) }
-                        .fill(Color.black.opacity(0.35), style: FillStyle(eoFill: true))
+                // Tilted: the image spills past the page, so dim everything outside the box, not just the page.
+                Path { p in
+                    p.addRect(abs(state.angle) > 0.05 ? CGRect(origin: .zero, size: g.size) : CGRect(origin: origin, size: fit))
+                    p.addRect(box)
                 }
-                Path { p in p.addRect(CGRect(origin: origin, size: fit)); p.addRect(box) }
                     .fill(Color.black.opacity(0.5), style: FillStyle(eoFill: true))
                 Rectangle().stroke(Theme.cyan, lineWidth: 2).frame(width: box.width, height: box.height)
                     .position(x: box.midX, y: box.midY)
@@ -143,15 +152,15 @@ struct CropOverlay: View {
                 case .pan:
                     pan.wrappedValue = CGSize(width: panStart.width + v.translation.width, height: panStart.height + v.translation.height)
                 case .move(let from):
-                    state.rect = CropMath.move(from, by: CGSize(width: v.translation.width / fit.width, height: v.translation.height / fit.height))
+                    state.rect = CropMath.move(from, by: CGSize(width: v.translation.width / fit.width, height: v.translation.height / fit.height), bounds: bounds)
                 case .resize(let anchor):
-                    state.rect = CropMath.rect(anchor: anchor, to: frac(v.location), ratio: state.ratio, imageAspect: aspect)
+                    state.rect = CropMath.rect(anchor: anchor, to: frac(v.location), ratio: state.ratio, imageAspect: aspect, bounds: bounds)
                 case .rotate(let from):
                     var a = rotBase + pointerAngle(v.location, origin: origin, fit: fit) - from
                     a = (a + 540).truncatingRemainder(dividingBy: 360) - 180
                     state.angle = (a * 10).rounded() / 10
                 case .draw:
-                    state.rect = CropMath.rect(anchor: frac(v.startLocation), to: frac(v.location), ratio: state.ratio, imageAspect: aspect)
+                    state.rect = CropMath.rect(anchor: frac(v.startLocation), to: frac(v.location), ratio: state.ratio, imageAspect: aspect, bounds: bounds)
                 case nil: break
                 }
             }.onEnded { _ in mode = nil; rotCorner = nil })
