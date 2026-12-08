@@ -188,11 +188,13 @@ Error Scanner::tunnel(bool dataIn, const uint8_t* cdb, uint8_t cdbLength, uint8_
         }
     }
     if (error != Error::Ok) {
+        if (std::getenv("DS620_DEBUG")) std::fprintf(stderr, "tunnel: command/data phase failed, error %d\n", static_cast<int>(error));
         return error;
     }
     uint8_t status[4] = {};
     error = vendorGet(1, status, sizeof(status), timeoutMs);
     if (error != Error::Ok) {
+        if (std::getenv("DS620_DEBUG")) std::fprintf(stderr, "tunnel: status read failed, error %d\n", static_cast<int>(error));
         return error;
     }
     if (std::getenv("DS620_DEBUG")) std::fprintf(stderr, "status %02x %02x %02x %02x\n", status[0], status[1], status[2], status[3]);
