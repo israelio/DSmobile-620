@@ -62,6 +62,8 @@ public:
     Error pollImage(ImagePoll& poll, uint32_t timeoutMs);
     // Reads the document feeder sensor (Brother's GetADFStatus, with the commands it runs first).
     Error feederLoaded(bool& loaded);
+    // Name of the command feederLoaded was running when it failed (for troubleshooting messages).
+    const char* failedStep() const { return failedStep_; }
     // Runs the whole scan sequence for one page. `image` receives the scanner's native rows: each row is
     // three colour planes (R, then G, then B) of `width` bytes; `lines` counts plane lines (3 per row). Use unpackPage to turn it into RGB.
     // `onChunk`, when given, runs after each chunk arrives with everything read so far (same layout as `image`).
@@ -76,6 +78,7 @@ private:
                       uint32_t timeoutMs, uint32_t& transferred);
     Transport& transport_;
     uint32_t nextTag_;
+    const char* failedStep_ = "";
 };
 
 // Per-column white gain (kPageWidth * 3 floats, packed RGB order) that flattens the sensor's uneven response.

@@ -254,9 +254,13 @@ Error Scanner::feederLoaded(bool& loaded) {
     const uint8_t nvm[] = {0x28, 0, 0x69, 0, 0x0a, 0x0d, 0, 0, 0x80, 0};
     const uint8_t adf[] = {0x08, 0, 0, 0, 2, 0, 0, 0, 0, 0};
     Error e;
+    failedStep_ = "INQUIRY (5 bytes)";
     if ((e = tunnel(true, inquiry5, sizeof(inquiry5), buffer, 5, 10000, got)) != Error::Ok) return e;
+    failedStep_ = "INQUIRY (165 bytes)";
     if ((e = tunnel(true, inquiry165, sizeof(inquiry165), buffer, 165, 10000, got)) != Error::Ok) return e;
+    failedStep_ = "NVM read";
     if ((e = tunnel(true, nvm, sizeof(nvm), buffer, 128, 10000, got)) != Error::Ok) return e;
+    failedStep_ = "feeder sensor read";
     if ((e = tunnel(true, adf, sizeof(adf), buffer, 2, 10000, got)) != Error::Ok) return e;
     loaded = buffer[0] == 1;
     return Error::Ok;

@@ -19,6 +19,8 @@ public final class AppModel {
     public var restorable = 0
     /// Scanner state from the status poll (optimistic until the engine says otherwise).
     public private(set) var deviceOnline = true
+    /// The driver's explanation for why the scanner is offline, if it gave one.
+    public private(set) var deviceDetail: String?
     public private(set) var paperLoaded = false
     /// Scan automatically when paper is inserted.
     public var autoScan = false
@@ -143,7 +145,7 @@ public final class AppModel {
         guard let st = await engine.status() else { return }
         guard status != .scanning else { return }       // a scan may have started while we waited
         let inserted = st.paperLoaded && !paperLoaded
-        deviceOnline = st.online; paperLoaded = st.paperLoaded
+        deviceOnline = st.online; paperLoaded = st.paperLoaded; deviceDetail = st.online ? nil : st.detail
         if inserted && autoScan && st.online { await scan() }
     }
 

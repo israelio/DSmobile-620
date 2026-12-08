@@ -14,6 +14,12 @@ struct MainView: View {
         VStack(spacing: 0) {
             header
             if let err = model.error { ErrorBanner(text: err, retry: model.lastError?.isRetryable == true) }
+            if !model.deviceOnline, let why = model.deviceDetail {
+                Label(why, systemImage: "exclamationmark.triangle")
+                    .font(.system(size: 12)).foregroundStyle(Theme.muted)
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.vertical, 6)
+                    .textSelection(.enabled)
+            }
             if model.restorable > 0 { RestoreBar() }
             HStack(spacing: 0) {
                 Stage()

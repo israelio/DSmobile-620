@@ -10,6 +10,8 @@ public final class NativeEngine: ScanEngine, @unchecked Sendable {
     static let maxNativeDPI = 600
     let tempRoot: URL
     private let helperURL: URL
+    private let messageLock = NSLock()
+    private var helperMessage: String?
 
     public init(helper: URL, requestTimeout: TimeInterval = 30, scanTimeout: TimeInterval = 300) {
         signal(SIGPIPE, SIG_IGN)
@@ -72,13 +74,20 @@ public final class NativeEngine: ScanEngine, @unchecked Sendable {
     public func calibrate() async throws { _ = try await send("calibrate", [:], timeout: requestTimeout + 60, retry: false) }
 
     public func status() async -> DeviceStatus? {
-        guard let r = try? await send("status", [:], timeout: requestTimeout, retry: true) else {
-            return DeviceStatus(online: false, paperLoaded: false)
+        let r: [String: Any]
+        do { r = try await send("status", [:], timeout: requestTimeout, retry: true) }
+        catch {
+            return DeviceStatus(online: false, paperLoaded: false, detail: lastHelperMessage() ?? error.localizedDescription)
         }
-        return DeviceStatus(online: r["online"] as? Bool ?? false, paperLoaded: r["feederLoaded"] as? Bool ?? false)
+        let online = r["online"] as? Bool ?? false
+        return DeviceStatus(online: online, paperLoaded: r["feederLoaded"] as? Bool ?? false,
+                            detail: online ? nil : (r["detail"] as? String).flatMap { $0.isEmpty ? nil : $0 })
     }
 
     // MARK: protocol
+
+    private func setHelperMessage(_ m: String?) { messageLock.lock(); helperMessage = m; messageLock.unlock() }
+    private func lastHelperMessage() -> String? { messageLock.lock(); defer { messageLock.unlock() }; return helperMessage }
 
     private func send(_ cmd: String, _ params: [String: Any], timeout: TimeInterval, retry: Bool,
                       onEvent: (@Sendable ([String: Any]) -> Void)? = nil) async throws -> [String: Any] {
@@ -88,6 +97,7 @@ public final class NativeEngine: ScanEngine, @unchecked Sendable {
         catch { throw ScanError.helperCrashed }
         if reply["ok"] as? Bool == true { return reply }
         let e = reply["error"] as? [String: Any]
+        setHelperMessage(e?["message"] as? String)
         throw TwainEngine.map(code: e?["code"] as? String ?? "failed", message: e?["message"] as? String ?? "Scanner error.")
     }
 

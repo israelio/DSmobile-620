@@ -35,7 +35,11 @@ public struct DeviceInfo: Equatable, Sendable {
 public struct DeviceStatus: Equatable, Sendable {
     public var online: Bool
     public var paperLoaded: Bool
-    public init(online: Bool, paperLoaded: Bool) { self.online = online; self.paperLoaded = paperLoaded }
+    /// Why the scanner counts as offline, when the engine knows (shown to help troubleshooting).
+    public var detail: String?
+    public init(online: Bool, paperLoaded: Bool, detail: String? = nil) {
+        self.online = online; self.paperLoaded = paperLoaded; self.detail = detail
+    }
 }
 
 public protocol ScanEngine: Sendable {

@@ -156,8 +156,10 @@ int helper() {
         } else if (cmd == "status") {
             bool online = false;
             const bool loaded = feederLoaded(scanner, online);
-            std::printf("{\"id\":%ld,\"ok\":true,\"online\":%s,\"feederLoaded\":%s}\n", id, online ? "true" : "false",
-                        loaded ? "true" : "false");
+            std::string detail;
+            if (!online) detail = std::string("The scanner did not answer the ") + scanner.failedStep() + " request.";
+            std::printf("{\"id\":%ld,\"ok\":true,\"online\":%s,\"feederLoaded\":%s,\"detail\":\"%s\"}\n", id,
+                        online ? "true" : "false", loaded ? "true" : "false", jsonEscape(detail).c_str());
         } else if (cmd == "calibrate" || cmd == "scan") {
             const bool calibrating = cmd == "calibrate";
             const uint32_t dpi = calibrating ? 300 : static_cast<uint32_t>(jsonNumber(line, "dpi", 150));
