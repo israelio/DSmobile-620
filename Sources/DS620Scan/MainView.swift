@@ -172,7 +172,9 @@ struct Stage: View {
                 RoundedRectangle(cornerRadius: 16).fill(Color.white.opacity(0.04))
                 RoundedRectangle(cornerRadius: 16).stroke(Theme.line, lineWidth: 1)
                 Brackets()
-                if scanning {
+                if scanning, let live = model.livePreview {
+                    LiveScan(image: live).padding(18)
+                } else if scanning {
                     if let last = model.batch.pages.last { StagePreview(page: last).padding(18).opacity(0.35).allowsHitTesting(false) }
                     GeometryReader { g in
                         Rectangle().fill(LinearGradient(colors: [.clear, Theme.cyan, .clear], startPoint: .top, endPoint: .bottom))
@@ -288,5 +290,30 @@ struct IDWrap: Identifiable { let id: UUID }
 extension Binding where Value == UUID? {
     var asIdentifiable: Binding<IDWrap?> {
         Binding<IDWrap?>(get: { wrappedValue.map(IDWrap.init) }, set: { wrappedValue = $0?.id })
+    }
+}
+
+/// The page growing from the top as the scanner delivers it, with the beam at the edge of what has arrived.
+struct LiveScan: View {
+    let image: CGImage
+    /// Page height is unknown mid-scan; assume A4/Letter-ish and let longer pages fill the frame.
+    private static let pageAspect = 297.0 / 210.0
+
+    var body: some View {
+        GeometryReader { g in
+            let pageW = min(g.size.width, g.size.height / Self.pageAspect)
+            let pageH = pageW * Self.pageAspect
+            let imgH = min(pageH, pageW * Double(image.height) / Double(image.width))
+            ZStack(alignment: .top) {
+                Rectangle().fill(Color.white.opacity(0.06)).frame(width: pageW, height: pageH)
+                Image(decorative: image, scale: 1).resizable().interpolation(.medium)
+                    .frame(width: pageW, height: imgH)
+                Rectangle().fill(LinearGradient(colors: [.clear, Theme.cyan], startPoint: .top, endPoint: .bottom))
+                    .frame(width: pageW, height: 28).shadow(color: Theme.cyan, radius: 10)
+                    .offset(y: imgH - 28)
+            }
+            .frame(width: pageW, height: pageH).clipped()
+            .frame(width: g.size.width, height: g.size.height, alignment: .center)
+        }
     }
 }

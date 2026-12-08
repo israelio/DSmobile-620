@@ -41,12 +41,17 @@ public final class NativeEngine: ScanEngine, @unchecked Sendable {
     // MARK: ScanEngine
 
     public func scan(_ s: ScanSettings) async throws -> [CGImage] {
+        try await scan(s, onPreview: { _ in })
+    }
+
+    public func scan(_ s: ScanSettings, onPreview: @escaping @Sendable (CGImage) -> Void) async throws -> [CGImage] {
         let dir = tempRoot.appendingPathComponent(String(UUID().uuidString.prefix(8)))
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir) }
         // Hardware scans 300x300 (up to 300 dpi) or 300 across x 600 down (above); the helper resamples to dpi.
         let dpi = max(ScanSettings.dpiRange.lowerBound, min(Self.maxNativeDPI, s.dpi))
-        let reply = try await send("scan", ["dpi": dpi, "outDir": dir.path], timeout: scanTimeout + Double(s.timeoutSeconds), retry: false)
+        let reply = try await send("scan", ["dpi": dpi, "outDir": dir.path], timeout: scanTimeout + Double(s.timeoutSeconds), retry: false,
+                                onEvent: Self.previewHandler(onPreview))
         let files = (reply["files"] as? [String]) ?? []
         if files.isEmpty { throw ScanError.noPaper }
         return try files.map { path in
@@ -75,9 +80,10 @@ public final class NativeEngine: ScanEngine, @unchecked Sendable {
 
     // MARK: protocol
 
-    private func send(_ cmd: String, _ params: [String: Any], timeout: TimeInterval, retry: Bool) async throws -> [String: Any] {
+    private func send(_ cmd: String, _ params: [String: Any], timeout: TimeInterval, retry: Bool,
+                      onEvent: (@Sendable ([String: Any]) -> Void)? = nil) async throws -> [String: Any] {
         let reply: [String: Any]
-        do { reply = try await client.request(cmd, params: params, timeout: timeout, retryOnCrash: retry) }
+        do { reply = try await client.request(cmd, params: params, timeout: timeout, retryOnCrash: retry, onEvent: onEvent) }
         catch HelperFailure.timedOut { throw ScanError.timeout }
         catch { throw ScanError.helperCrashed }
         if reply["ok"] as? Bool == true { return reply }
@@ -86,6 +92,15 @@ public final class NativeEngine: ScanEngine, @unchecked Sendable {
     }
 
     // MARK: images
+
+    /// Turns the helper's `{"event":"preview","path":...}` lines into images for `onPreview`.
+    static func previewHandler(_ onPreview: @escaping @Sendable (CGImage) -> Void) -> @Sendable ([String: Any]) -> Void {
+        { event in
+            guard event["event"] as? String == "preview", let path = event["path"] as? String,
+                  let img = loadPPM(URL(fileURLWithPath: path)) else { return }
+            onPreview(img)
+        }
+    }
 
     /// Reads the binary PPM (P6, maxval 255) the helper writes.
     static func loadPPM(_ url: URL) -> CGImage? {

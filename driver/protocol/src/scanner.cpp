@@ -262,7 +262,8 @@ Error Scanner::feederLoaded(bool& loaded) {
     return Error::Ok;
 }
 
-Error Scanner::scanPage(uint32_t dpi, std::vector<uint8_t>& image, uint32_t& width, uint32_t& lines) {
+Error Scanner::scanPage(uint32_t dpi, std::vector<uint8_t>& image, uint32_t& width, uint32_t& lines,
+                        const ChunkHandler& onChunk) {
     const bool debug = std::getenv("DS620_DEBUG") != nullptr;
     image.clear();
     width = lines = 0;
@@ -326,6 +327,7 @@ Error Scanner::scanPage(uint32_t dpi, std::vector<uint8_t>& image, uint32_t& wid
         }
         width = poll.width;
         lines += poll.lines;
+        if (onChunk) onChunk(image, width, lines);
         vendorGet(1, status, sizeof(status), 10000);
     }
     const uint8_t release[10] = {0x17, 0, 0, 0, 0, 0, 0, 0, 0, 0};
@@ -367,13 +369,14 @@ std::vector<std::vector<Tap>> makeTaps(uint32_t srcCount, uint32_t srcDpi, uint3
 }  // namespace
 
 void unpackPage(const std::vector<uint8_t>& raw, uint32_t rawWidth, uint32_t rawLines, uint32_t dpi,
-                const WhiteProfile* white, std::vector<uint8_t>& rgb, uint32_t& width, uint32_t& height) {
+                const WhiteProfile* white, std::vector<uint8_t>& rgb, uint32_t& width, uint32_t& height,
+                uint32_t scanDpi) {
     // Measured on the test page at 300 dpi: the paper spans sensor columns 8..2487 and starts at row 68.
     // Above 300 dpi the scanner steps 600 dpi down the page but stays at 300 dpi across, so rows double.
     constexpr uint32_t kLeft = 8, kWidth = kPageWidth, kTop = 68, kNativeDpi = 300;
     rgb.clear();
     width = height = 0;
-    const uint32_t rowDpi = dpi > kNativeDpi ? 600 : kNativeDpi;
+    const uint32_t rowDpi = (scanDpi != 0 ? scanDpi : dpi) > kNativeDpi ? 600 : kNativeDpi;
     const uint32_t rowScale = rowDpi / kNativeDpi;
     const size_t rowBytes = static_cast<size_t>(rawWidth) * 3;
     if (dpi == 0 || dpi > 600 || rawWidth < kLeft + kWidth || rawLines <= kTop * rowScale ||

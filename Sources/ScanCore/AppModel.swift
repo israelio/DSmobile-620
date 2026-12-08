@@ -12,6 +12,8 @@ public final class AppModel {
     public private(set) var profiles: ProfileStore
     public var profileID: UUID = Profile.builtIns[0].id
     public private(set) var status: ScanStatus = .idle
+    /// The page as received so far while a scan is running; nil otherwise.
+    public private(set) var livePreview: CGImage?
     public var error: String?
     public var lastError: ScanError?
     public var restorable = 0
@@ -130,10 +132,12 @@ public final class AppModel {
         guard status != .scanning else { return }
         let prior = status
         status = .scanning; error = nil; lastError = nil
-        defer { lastScanEnd = Date() }
+        defer { lastScanEnd = Date(); livePreview = nil }
         defer { if status == .scanning { status = prior == .needsBack ? .needsBack : .idle } }
         do {
-            let images = try await engine.scan(settings)
+            let images = try await engine.scan(settings) { [weak self] img in
+                Task { @MainActor in if self?.status == .scanning { self?.livePreview = img } }
+            }
             for img in images { ingest(img) }
         } catch let e as ScanError {
             lastError = e; error = e.errorDescription

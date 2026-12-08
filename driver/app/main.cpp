@@ -3,6 +3,8 @@
 #include "ds620/scanner.hpp"
 #include "ds620/simulated_transport.hpp"
 
+#include <algorithm>
+#include <chrono>
 #include <string>
 #include <vector>
 
@@ -171,7 +173,25 @@ int helper() {
             for (int page = 0; page < 100; ++page) {
                 std::vector<uint8_t> image, rgb;
                 uint32_t width = 0, lines = 0, outWidth = 0, outHeight = 0;
-                const ds620::Error scanned = scanner.scanPage(dpi, image, width, lines);
+                // Live preview: a small unpack of what has arrived so far, at most every 200 ms.
+                auto lastPreview = std::chrono::steady_clock::now();
+                const ds620::Scanner::ChunkHandler onChunk =
+                    [&](const std::vector<uint8_t>& partial, uint32_t partialWidth, uint32_t partialLines) {
+                        const auto now = std::chrono::steady_clock::now();
+                        if (now - lastPreview < std::chrono::milliseconds(200)) return;
+                        lastPreview = now;
+                        std::vector<uint8_t> small;
+                        uint32_t smallWidth = 0, smallHeight = 0;
+                        ds620::unpackPage(partial, partialWidth, partialLines / 3, std::min<uint32_t>(dpi, 75),
+                                          haveProfile ? &profile : nullptr, small, smallWidth, smallHeight, dpi);
+                        if (smallHeight == 0) return;
+                        const std::string tmp = outDir + "/preview.tmp", path = outDir + "/preview.ppm";
+                        if (!writePpm(tmp, small, smallWidth, smallHeight) || std::rename(tmp.c_str(), path.c_str()) != 0) return;
+                        std::printf("{\"id\":%ld,\"event\":\"preview\",\"path\":\"%s\"}\n", id, jsonEscape(path).c_str());
+                        std::fflush(stdout);
+                    };
+                const ds620::Error scanned =
+                    scanner.scanPage(dpi, image, width, lines, calibrating ? ds620::Scanner::ChunkHandler() : onChunk);
                 if (scanned == ds620::Error::Argument) {  // scanPage found the feeder empty
                     failed = page == 0;
                     if (failed) replyError(id, "noPaper", "No paper in the feeder.");

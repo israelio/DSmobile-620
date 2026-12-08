@@ -2,6 +2,7 @@
 
 #include "ds620/transport.hpp"
 
+#include <functional>
 #include <vector>
 
 namespace ds620 {
@@ -63,7 +64,10 @@ public:
     Error feederLoaded(bool& loaded);
     // Runs the whole scan sequence for one page. `image` receives the scanner's native rows: each row is
     // three colour planes (R, then G, then B) of `width` bytes; `lines` counts plane lines (3 per row). Use unpackPage to turn it into RGB.
-    Error scanPage(uint32_t dpi, std::vector<uint8_t>& image, uint32_t& width, uint32_t& lines);
+    // `onChunk`, when given, runs after each chunk arrives with everything read so far (same layout as `image`).
+    using ChunkHandler = std::function<void(const std::vector<uint8_t>& image, uint32_t width, uint32_t lines)>;
+    Error scanPage(uint32_t dpi, std::vector<uint8_t>& image, uint32_t& width, uint32_t& lines,
+                   const ChunkHandler& onChunk = nullptr);
 
 private:
     Error vendorSet(uint8_t index, const uint8_t* data, uint32_t length, uint32_t timeoutMs);
@@ -82,9 +86,11 @@ inline constexpr uint32_t kPageWidth = 2480;
 // into packed RGB at `dpi` (use the same dpi as scanPage). Drops the calibration
 // rows at the top and the unused sensor margin at the sides, applies `white` if given (it may be null), then
 // resamples (area average down, bilinear up) to `dpi`. The result is A4-wide (2480 px at 300 dpi); Dark rows after the paper's end are
-// trimmed. `rawLines` counts rows, not plane lines.
+// trimmed. `rawLines` counts rows, not plane lines. `scanDpi` is the dpi the page was scanned at when it differs
+// from `dpi` (live previews of a partial page); 0 means the same.
 void unpackPage(const std::vector<uint8_t>& raw, uint32_t rawWidth, uint32_t rawLines, uint32_t dpi,
-                const WhiteProfile* white, std::vector<uint8_t>& rgb, uint32_t& width, uint32_t& height);
+                const WhiteProfile* white, std::vector<uint8_t>& rgb, uint32_t& width, uint32_t& height,
+                uint32_t scanDpi = 0);
 
 // Builds a white profile from a 300 dpi unpackPage result of a blank white sheet.
 bool measureWhite(const std::vector<uint8_t>& rgb300, uint32_t width, uint32_t height, WhiteProfile& profile);

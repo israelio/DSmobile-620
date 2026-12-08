@@ -72,17 +72,19 @@ actor HelperClient {
 
     /// Sends one command and returns the parsed reply. Throws HelperFailure on transport problems.
     /// `retryOnCrash` re-sends once after restarting (only safe for idempotent commands).
-    func request(_ cmd: String, params: [String: Any] = [:], timeout: TimeInterval, retryOnCrash: Bool) async throws -> [String: Any] {
+    func request(_ cmd: String, params: [String: Any] = [:], timeout: TimeInterval, retryOnCrash: Bool,
+                 onEvent: (@Sendable ([String: Any]) -> Void)? = nil) async throws -> [String: Any] {
         await acquire(); defer { release() }
         var attempt = 0
         while true {
             attempt += 1
-            do { return try await roundTrip(cmd, params, timeout) }
+            do { return try await roundTrip(cmd, params, timeout, onEvent) }
             catch HelperFailure.crashed where retryOnCrash && attempt < 2 { continue }
         }
     }
 
-    private func roundTrip(_ cmd: String, _ params: [String: Any], _ timeout: TimeInterval) async throws -> [String: Any] {
+    private func roundTrip(_ cmd: String, _ params: [String: Any], _ timeout: TimeInterval,
+                           _ onEvent: (@Sendable ([String: Any]) -> Void)?) async throws -> [String: Any] {
         try ensureRunning()
         nextID += 1
         let id = nextID
@@ -98,6 +100,7 @@ actor HelperClient {
             case .line(let l):
                 guard let obj = try? JSONSerialization.jsonObject(with: Data(l.utf8)) as? [String: Any] else { continue }
                 if let rid = obj["id"] as? Int, rid != id { continue }     // stale reply from an abandoned request
+                if obj["event"] != nil { onEvent?(obj); continue }          // progress, not the reply
                 return obj
             }
         }

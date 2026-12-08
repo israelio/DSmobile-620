@@ -41,6 +41,8 @@ public struct DeviceStatus: Equatable, Sendable {
 public protocol ScanEngine: Sendable {
     /// Scan whatever is in the feeder; one image per sheet.
     func scan(_ settings: ScanSettings) async throws -> [CGImage]
+    /// Like `scan`, but calls `onPreview` with the partly received page while it is still scanning.
+    func scan(_ settings: ScanSettings, onPreview: @escaping @Sendable (CGImage) -> Void) async throws -> [CGImage]
     func deviceInfo() async throws -> DeviceInfo
     func calibrate() async throws
     /// Cheap poll of online/paper-sensor state. nil means the engine cannot tell.
@@ -48,6 +50,10 @@ public protocol ScanEngine: Sendable {
 }
 
 public extension ScanEngine {
+    /// Engines that cannot show a page mid-scan just scan.
+    func scan(_ settings: ScanSettings, onPreview: @escaping @Sendable (CGImage) -> Void) async throws -> [CGImage] {
+        try await scan(settings)
+    }
     func status() async -> DeviceStatus? { nil }
     /// True when the engine can install its own driver (first-run setup).
     var canInstallDriver: Bool { false }
