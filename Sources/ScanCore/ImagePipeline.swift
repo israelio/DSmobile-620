@@ -141,17 +141,26 @@ public enum ImagePipeline {
         return variance < threshold
     }
 
-    /// Crop to the detected document and straighten it. Returns the input when nothing is found.
+    /// Crop to the detected document. Straightening is `deskew`'s job: Vision's corners are sometimes off by
+    /// a lot, and warping the page to them turned a good scan crooked. Returns the input when nothing is found
+    /// or the detected quad is not an upright rectangle.
     public static func autoCrop(_ img: CGImage) -> CGImage {
         let req = VNDetectDocumentSegmentationRequest()
         let handler = VNImageRequestHandler(cgImage: img)
         guard (try? handler.perform([req])) != nil, let obs = req.results?.first, obs.confidence > 0.5 else { return img }
-        let w = CGFloat(img.width), h = CGFloat(img.height)
-        func p(_ pt: CGPoint) -> CGPoint { CGPoint(x: pt.x * w, y: pt.y * h) }
-        let out = CIImage(cgImage: img).applyingFilter("CIPerspectiveCorrection", parameters: [
-            "inputTopLeft": CIVector(cgPoint: p(obs.topLeft)), "inputTopRight": CIVector(cgPoint: p(obs.topRight)),
-            "inputBottomLeft": CIVector(cgPoint: p(obs.bottomLeft)), "inputBottomRight": CIVector(cgPoint: p(obs.bottomRight)),
-        ])
-        return ci.createCGImage(out, from: out.extent) ?? img
+        guard let rect = cropRect(corners: [obs.topLeft, obs.topRight, obs.bottomRight, obs.bottomLeft]) else { return img }
+        return crop(img, to: rect)
+    }
+
+    /// Normalized rect (top-left origin, as `crop` takes) for Vision's corners (bottom-left origin), or nil
+    /// when the corners are not close to an axis-aligned rectangle.
+    static func cropRect(corners c: [CGPoint], tolerance: CGFloat = 0.02) -> CGRect? {
+        guard c.count == 4 else { return nil }
+        let (tl, tr, br, bl) = (c[0], c[1], c[2], c[3])
+        guard abs(tl.y - tr.y) <= tolerance, abs(bl.y - br.y) <= tolerance,
+              abs(tl.x - bl.x) <= tolerance, abs(tr.x - br.x) <= tolerance else { return nil }
+        let minX = min(tl.x, bl.x), maxX = max(tr.x, br.x), minY = min(bl.y, br.y), maxY = max(tl.y, tr.y)
+        guard maxX - minX > 0.1, maxY - minY > 0.1 else { return nil }
+        return CGRect(x: minX, y: 1 - maxY, width: maxX - minX, height: maxY - minY)
     }
 }

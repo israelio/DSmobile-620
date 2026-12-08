@@ -66,4 +66,17 @@ final class PipelineTests: XCTestCase {
         let img = TestImages.solid(300, 300, gray: 0.3)
         XCTAssertGreaterThan(ImagePipeline.autoCrop(img).width, 0)   // no document: input returned
     }
+
+    func testCropRectAcceptsUprightQuad() {
+        let q = [CGPoint(x: 0.1, y: 0.9), CGPoint(x: 0.9, y: 0.9), CGPoint(x: 0.9, y: 0.1), CGPoint(x: 0.1, y: 0.1)]
+        let r = ImagePipeline.cropRect(corners: q)!
+        XCTAssertEqual(r.minX, 0.1, accuracy: 1e-9); XCTAssertEqual(r.minY, 0.1, accuracy: 1e-9)
+        XCTAssertEqual(r.width, 0.8, accuracy: 1e-9); XCTAssertEqual(r.height, 0.8, accuracy: 1e-9)
+    }
+
+    func testCropRectRejectsSkewedQuad() {
+        // the bad detection seen on a real scan: top-right corner far below the top-left
+        let q = [CGPoint(x: 0.007, y: 0.996), CGPoint(x: 0.944, y: 0.906), CGPoint(x: 1.0, y: 0.004), CGPoint(x: 0.014, y: 0.004)]
+        XCTAssertNil(ImagePipeline.cropRect(corners: q))
+    }
 }

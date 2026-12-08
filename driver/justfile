@@ -34,7 +34,8 @@ build module='':
             make test
             ;;
         app)
-            xcode -scheme DS620
+            # Optimised: the unpack/resample loops are ~10x slower unoptimised, which stalls scans and the live preview.
+            xcode -scheme DS620 GCC_OPTIMIZATION_LEVEL=2
             ;;
         dext)
             xcode -scheme DS620Driver

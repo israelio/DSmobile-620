@@ -132,6 +132,7 @@ final class AppModelTests: XCTestCase {
 
     func testToneEditsApplyToPreviewPageOnly() async {
         let m = model(FakeEngine(pages: [TestImages.solid(10, 10), TestImages.solid(10, 10)]))
+        m.settings.skipBlank = false                      // the pages are plain white on purpose
         await m.scan(); await m.scan()
         m.settings.mode = .gray; m.settings.brightness = 20; m.settings.dpi = 600
         m.applyToneToPreview()
