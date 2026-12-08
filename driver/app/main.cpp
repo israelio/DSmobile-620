@@ -61,6 +61,7 @@ void usage() {
     std::fprintf(stderr,
                  "usage: ds620ctl inquiry [--mock]\n"
                  "\n"
+                 "  helper          JSON-lines server for the DS620 Scan app (no activation)\n"
                  "  deactivate      remove DS620Driver so another driver can claim the scanner\n"
                  "  calibrate       scan a blank white sheet and save the white profile\n"
                  "  adf             read the document feeder status\n"
@@ -68,6 +69,151 @@ void usage() {
                  "  inquiry         activate DS620Driver, then send SCSI INQUIRY\n"
                  "  --mock          answer from the in-process simulated scanner\n"
                  "  --no-activate   skip activation (a re-activation restarts the driver and detaches the scanner)\n");
+}
+
+
+// --- helper mode: JSON lines on stdin/stdout, used by the DS620 Scan app (see NativeEngine.swift) ---
+
+std::string jsonString(const std::string& line, const char* key) {
+    const std::string needle = std::string("\"") + key + "\"";
+    size_t at = line.find(needle);
+    if (at == std::string::npos) return "";
+    at = line.find('"', line.find(':', at) + 1);
+    if (at == std::string::npos) return "";
+    std::string out;
+    for (++at; at < line.size() && line[at] != '"'; ++at) {
+        if (line[at] == '\\' && at + 1 < line.size()) ++at;
+        out += line[at];
+    }
+    return out;
+}
+
+long jsonNumber(const std::string& line, const char* key, long fallback) {
+    const std::string needle = std::string("\"") + key + "\"";
+    size_t at = line.find(needle);
+    if (at == std::string::npos) return fallback;
+    at = line.find(':', at);
+    return at == std::string::npos ? fallback : std::strtol(line.c_str() + at + 1, nullptr, 10);
+}
+
+std::string jsonEscape(const std::string& text) {
+    std::string out;
+    for (char c : text) {
+        if (c == '"' || c == '\\') out += '\\';
+        if (static_cast<unsigned char>(c) >= 0x20) out += c;
+    }
+    return out;
+}
+
+void replyError(long id, const char* code, const std::string& message) {
+    std::printf("{\"id\":%ld,\"ok\":false,\"error\":{\"code\":\"%s\",\"message\":\"%s\"}}\n", id, code,
+                jsonEscape(message).c_str());
+    std::fflush(stdout);
+}
+
+// True when the feeder holds paper. Sense 02/3a is "medium not present".
+bool feederLoaded(ds620::Scanner& scanner, bool& online) {
+    online = true;
+    const ds620::Error ready = scanner.testUnitReady();
+    if (ready == ds620::Error::Ok) return true;
+    if (ready != ds620::Error::Status) {
+        online = false;
+        return false;
+    }
+    ds620::Sense sense{};
+    if (scanner.requestSense(sense) == ds620::Error::Ok && sense.key == 0x02 && sense.asc == 0x3a) return false;
+    return false;
+}
+
+bool writePpm(const std::string& path, const std::vector<uint8_t>& rgb, uint32_t width, uint32_t height) {
+    FILE* f = std::fopen(path.c_str(), "wb");
+    if (f == nullptr) return false;
+    std::fprintf(f, "P6\n%u %u\n255\n", width, height);
+    const bool ok = std::fwrite(rgb.data(), 1, rgb.size(), f) == rgb.size();
+    return std::fclose(f) == 0 && ok;
+}
+
+int helper() {
+    ds620::DextTransport dext;
+    char buffer[4096];
+    while (std::fgets(buffer, sizeof(buffer), stdin) != nullptr) {
+        const std::string line = buffer;
+        const long id = jsonNumber(line, "id", 0);
+        const std::string cmd = jsonString(line, "cmd");
+        if (!dext.open()) {
+            replyError(id, "deviceNotFound",
+                       dext.openFailure() == ds620::DextTransport::OpenFailure::NotPermitted
+                           ? "macOS refused the connection to the DS620 driver."
+                           : "The DS620 driver does not own the scanner. Unplug it and plug it back in.");
+            continue;
+        }
+        dext.abort();
+        ds620::Scanner scanner(dext);
+        if (cmd == "info") {
+            ds620::Identity identity{};
+            if (scanner.inquiry(identity) != ds620::Error::Ok) {
+                replyError(id, "offline", "The scanner did not answer.");
+                continue;
+            }
+            std::printf("{\"id\":%ld,\"ok\":true,\"model\":\"%s %s\",\"version\":\"%s\",\"protocol\":\"native\"}\n", id,
+                        identity.vendor, identity.product, identity.revision);
+        } else if (cmd == "status") {
+            bool online = false;
+            const bool loaded = feederLoaded(scanner, online);
+            std::printf("{\"id\":%ld,\"ok\":true,\"online\":%s,\"feederLoaded\":%s}\n", id, online ? "true" : "false",
+                        loaded ? "true" : "false");
+        } else if (cmd == "calibrate" || cmd == "scan") {
+            const bool calibrating = cmd == "calibrate";
+            bool online = false;
+            if (!feederLoaded(scanner, online)) {
+                replyError(id, online ? "noPaper" : "offline", online ? "No paper in the feeder." : "Scanner offline.");
+                continue;
+            }
+            const uint32_t dpi = calibrating ? 300 : static_cast<uint32_t>(jsonNumber(line, "dpi", 150));
+            const std::string outDir = jsonString(line, "outDir");
+            if (!calibrating && outDir.empty()) {
+                replyError(id, "failed", "No output directory.");
+                continue;
+            }
+            ds620::WhiteProfile profile;
+            const bool haveProfile = !calibrating && loadProfile(profile);
+            std::string files;
+            bool failed = false;
+            for (int page = 0; page < 100; ++page) {
+                std::vector<uint8_t> image, rgb;
+                uint32_t width = 0, lines = 0, outWidth = 0, outHeight = 0;
+                const ds620::Error scanned = scanner.scanPage(300, image, width, lines);
+                if (scanned != ds620::Error::Ok) {
+                    failed = true;
+                    replyError(id, "failed", std::string("Scan failed: ") + errorText(scanned));
+                    break;
+                }
+                ds620::unpackPage(image, width, lines / 3, dpi, haveProfile ? &profile : nullptr, rgb, outWidth,
+                                  outHeight);
+                if (calibrating) {
+                    const bool ok = ds620::measureWhite(rgb, outWidth, outHeight, profile) && saveProfile(profile);
+                    failed = !ok;
+                    if (ok) std::printf("{\"id\":%ld,\"ok\":true}\n", id);
+                    else replyError(id, "failed", "Calibration failed. Is a blank white sheet loaded?");
+                    break;
+                }
+                const std::string path = outDir + "/page" + std::to_string(page + 1) + ".ppm";
+                if (!writePpm(path, rgb, outWidth, outHeight)) {
+                    failed = true;
+                    replyError(id, "failed", "Could not write " + path);
+                    break;
+                }
+                files += (files.empty() ? "\"" : ",\"") + jsonEscape(path) + "\"";
+                if (!feederLoaded(scanner, online)) break;
+            }
+            if (!failed && !calibrating) std::printf("{\"id\":%ld,\"ok\":true,\"files\":[%s]}\n", id, files.c_str());
+        } else {
+            replyError(id, "failed", "Unknown command " + cmd);
+            continue;
+        }
+        std::fflush(stdout);
+    }
+    return 0;
 }
 
 int run(const char* command, bool mock, bool skipActivation) {
@@ -296,6 +442,7 @@ int main(int argc, char** argv) {
             return 2;
         }
     }
+    if (command != nullptr && std::strcmp(command, "helper") == 0) return helper();
     if (command != nullptr && std::strcmp(command, "deactivate") == 0) {
         std::string message;
         ds620::Activation result = ds620::deactivateDriver(message);

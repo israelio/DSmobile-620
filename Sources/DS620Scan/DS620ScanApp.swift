@@ -24,16 +24,26 @@ struct DS620ScanApp: App {
     }
 }
 
-/// Picks the real scanner when the helper ships with the app and Rosetta works; otherwise the fake.
+/// Picks the native engine when the DS620 driver app is present, else the Rosetta TWAIN helper, else the fake.
 /// DS620_FAKE=1 forces the fake engine.
 enum EngineFactory {
     static func make() -> ScanEngine {
         if ProcessInfo.processInfo.environment["DS620_FAKE"] == "1" { return fake() }
+        if let native = nativeURL() { return NativeEngine(helper: native) }
         if let helper = helperURL(), TwainEngine.rosettaAvailable() { return TwainEngine(helper: helper) }
         return fake()
     }
 
     static func fake() -> ScanEngine { FakeEngine(pages: (0..<6).map { Fixture.page($0) }) }
+
+    /// The driver app's executable, bundled as Contents/Helpers/DS620.app (or DS620_NATIVE for development).
+    static func nativeURL() -> URL? {
+        let fm = FileManager.default
+        var candidates = [Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/DS620.app/Contents/MacOS/DS620"),
+                          URL(fileURLWithPath: "/Applications/DS620.app/Contents/MacOS/DS620")]
+        if let env = ProcessInfo.processInfo.environment["DS620_NATIVE"] { candidates.insert(URL(fileURLWithPath: env), at: 0) }
+        return candidates.first { fm.isExecutableFile(atPath: $0.path) }
+    }
 
     static func helperURL() -> URL? {
         let fm = FileManager.default
