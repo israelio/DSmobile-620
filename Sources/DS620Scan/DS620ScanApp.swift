@@ -33,6 +33,11 @@ struct DS620ScanApp: App {
         string: "Scanner app and driver for the Brother DS-620 on Apple silicon Macs.\nNo Brother software or Rosetta needed.",
         attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.secondaryLabelColor])
     NSApp.orderFrontStandardAboutPanel(options: [.credits: credits, .applicationName: "DS620 Scan"])
+    // Keep it above the main window: clicking the app would otherwise bury it.
+    // The About panel is the only visible titled window that cannot be resized.
+    for w in NSApp.windows where w.isVisible && w.styleMask.contains(.titled) && !w.styleMask.contains(.resizable) {
+        w.level = .floating
+    }
     NSApp.activate(ignoringOtherApps: true)
 }
 
