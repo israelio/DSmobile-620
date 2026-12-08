@@ -118,7 +118,7 @@ struct CropOverlay: View {
                 // Rotation arrow near a corner the pointer approaches (⌘-drag it to tilt the image).
                 if let h = hover ?? activeCorner(box), let i = nearestCorner(box, to: h),
                    isRotating || hypot(corners(box)[i].x - h.x, corners(box)[i].y - h.y) < Self.rotateRadius {
-                    RotateArrows(corner: corners(box)[i], outward: i, bounds: g.size, angle: state.angle)
+                    RotateArrows(corner: corners(box)[i], outward: i, angle: state.angle)
                         .allowsHitTesting(false)
                 }
             }
@@ -164,7 +164,6 @@ struct CropOverlay: View {
                 case nil: break
                 }
             }.onEnded { _ in mode = nil; rotCorner = nil })
-            .clipped()
         }
     }
 
@@ -199,12 +198,11 @@ struct CropOverlay: View {
 }
 
 /// Two curved arrows hugging a crop corner, pointing both ways round, like the tilt handle in image editors.
-/// `outward` is the corner index (TL, TR, BL, BR); the arc is centred on the diagonal leaving the box.
+/// `outward` is the corner index (TL, TR, BL, BR); the arc orbits the corner at a fixed radius, centred on the
+/// diagonal leaving the box and turning with the tilt, so it stays a circle around the corner.
 struct RotateArrows: View {
     let corner: CGPoint
     let outward: Int
-    /// The view the arrows must stay inside; they slide inward when the corner sits at its edge.
-    let bounds: CGSize
     /// Image tilt in degrees; the arrows turn with it.
     var angle = 0.0
 
@@ -236,9 +234,6 @@ struct RotateArrows: View {
 
     var body: some View {
         let (arc, heads, dot) = paths
-        let b = arc.boundingRect.union(heads.boundingRect).insetBy(dx: -8, dy: -8)
-        let shift = CGSize(width: max(0, -b.minX) - max(0, b.maxX - bounds.width),
-                           height: max(0, -b.minY) - max(0, b.maxY - bounds.height))
         return ZStack {
             arc.stroke(.white, style: StrokeStyle(lineWidth: 7, lineCap: .round))
             heads.stroke(.white, style: StrokeStyle(lineWidth: 5, lineJoin: .round))
@@ -246,6 +241,6 @@ struct RotateArrows: View {
             heads.fill(Theme.cyan)
             heads.stroke(Theme.cyan, style: StrokeStyle(lineWidth: 1.5, lineJoin: .round))
             dot.fill(Theme.cyan); dot.stroke(.white, lineWidth: 2)
-        }.shadow(color: .black.opacity(0.4), radius: 1.5).offset(shift)
+        }.shadow(color: .black.opacity(0.4), radius: 1.5)
     }
 }
