@@ -120,8 +120,13 @@ public final class AppModel {
     public var canInstallDriver: Bool { engine.canInstallDriver }
 
     public func installDriver() async {
-        do { error = try await engine.installDriver(); lastError = nil }
-        catch { self.error = error.localizedDescription }
+        do {
+            let msg = try await engine.installDriver()
+            lastError = nil
+            // "DS620Driver is active." is success, not an error; other replies (e.g. approval needed) stay visible.
+            error = msg.lowercased().contains("is active") ? nil : msg
+            await refreshStatus()
+        } catch { self.error = error.localizedDescription }
     }
 
     public func calibrate() async {
