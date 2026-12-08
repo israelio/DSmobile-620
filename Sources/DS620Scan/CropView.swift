@@ -118,7 +118,7 @@ struct CropOverlay: View {
                 // Rotation arrow near a corner the pointer approaches (⌘-drag it to tilt the image).
                 if let h = hover ?? activeCorner(box), let i = nearestCorner(box, to: h),
                    isRotating || hypot(corners(box)[i].x - h.x, corners(box)[i].y - h.y) < Self.rotateRadius {
-                    RotateArrows(corner: corners(box)[i], outward: i, bounds: g.size)
+                    RotateArrows(corner: corners(box)[i], outward: i, bounds: g.size, angle: state.angle)
                         .allowsHitTesting(false)
                 }
             }
@@ -205,10 +205,12 @@ struct RotateArrows: View {
     let outward: Int
     /// The view the arrows must stay inside; they slide inward when the corner sits at its edge.
     let bounds: CGSize
+    /// Image tilt in degrees; the arrows turn with it.
+    var angle = 0.0
 
-    private var paths: (arc: Path, heads: Path) {
+    private var paths: (arc: Path, heads: Path, dot: Path) {
         let dir = [(-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)][outward]
-        let mid = atan2(dir.1, dir.0), span = 0.62, r: CGFloat = 26
+        let mid = atan2(dir.1, dir.0) + angle * .pi / 180, span = 0.62, r: CGFloat = 26
         func pt(_ a: Double) -> CGPoint { CGPoint(x: corner.x + r * cos(a), y: corner.y + r * sin(a)) }
         let arc = Path { p in
             p.move(to: pt(mid - span))
@@ -229,11 +231,11 @@ struct RotateArrows: View {
             p.addPath(head(at: mid - span, forward: -1))
             p.addPath(head(at: mid + span, forward: 1))
         }
-        return (arc, heads)
+        return (arc, heads, Path(ellipseIn: CGRect(x: pt(mid).x - 3, y: pt(mid).y - 3, width: 6, height: 6)))
     }
 
     var body: some View {
-        let (arc, heads) = paths
+        let (arc, heads, dot) = paths
         let b = arc.boundingRect.union(heads.boundingRect).insetBy(dx: -4, dy: -4)
         let shift = CGSize(width: max(0, -b.minX) - max(0, b.maxX - bounds.width),
                            height: max(0, -b.minY) - max(0, b.maxY - bounds.height))
@@ -242,6 +244,7 @@ struct RotateArrows: View {
             heads.stroke(.white, style: StrokeStyle(lineWidth: 3, lineJoin: .round))
             arc.stroke(Theme.cyan, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
             heads.fill(Theme.cyan)
+            dot.fill(.white); dot.stroke(Theme.cyan, lineWidth: 1.5)
         }.shadow(color: .black.opacity(0.4), radius: 1.5).offset(shift)
     }
 }
