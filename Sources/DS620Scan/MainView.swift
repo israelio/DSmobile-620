@@ -61,6 +61,10 @@ struct MainView: View {
             Text("DS620 Scan").font(.system(size: 15, weight: .bold))
             ProfilePills()
             Spacer()
+            if !model.deviceOnline && model.canInstallDriver {
+                Button { Task { await model.installDriver() } } label: { Label("Install driver", systemImage: "arrow.down.circle") }
+                    .buttonStyle(GlassButton()).help("Install the scanner driver (macOS may ask you to approve it in System Settings)")
+            }
             Button { showAbout() } label: { Label("About", systemImage: "info.circle") }
                 .buttonStyle(GlassButton()).help("About DS620 Scan")
             HStack(spacing: 7) {
