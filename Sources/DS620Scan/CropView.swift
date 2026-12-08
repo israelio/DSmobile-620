@@ -105,7 +105,7 @@ struct CropOverlay: View {
                 // Rotation arrow near a corner the pointer approaches (⌘-drag it to tilt the image).
                 if let h = hover ?? activeCorner(box), let i = nearestCorner(box, to: h),
                    isRotating || hypot(corners(box)[i].x - h.x, corners(box)[i].y - h.y) < Self.rotateRadius {
-                    RotateArrows(corner: corners(box)[i], outward: i)
+                    RotateArrows(corner: corners(box)[i], outward: i, bounds: g.size)
                         .allowsHitTesting(false)
                 }
             }
@@ -190,6 +190,8 @@ struct CropOverlay: View {
 struct RotateArrows: View {
     let corner: CGPoint
     let outward: Int
+    /// The view the arrows must stay inside; they slide inward when the corner sits at its edge.
+    let bounds: CGSize
 
     private var paths: (arc: Path, heads: Path) {
         let dir = [(-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)][outward]
@@ -219,11 +221,14 @@ struct RotateArrows: View {
 
     var body: some View {
         let (arc, heads) = paths
+        let b = arc.boundingRect.union(heads.boundingRect).insetBy(dx: -4, dy: -4)
+        let shift = CGSize(width: max(0, -b.minX) - max(0, b.maxX - bounds.width),
+                           height: max(0, -b.minY) - max(0, b.maxY - bounds.height))
         return ZStack {
             arc.stroke(.white, style: StrokeStyle(lineWidth: 5, lineCap: .round))
             heads.stroke(.white, style: StrokeStyle(lineWidth: 3, lineJoin: .round))
             arc.stroke(Theme.cyan, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
             heads.fill(Theme.cyan)
-        }.shadow(color: .black.opacity(0.4), radius: 1.5)
+        }.shadow(color: .black.opacity(0.4), radius: 1.5).offset(shift)
     }
 }
