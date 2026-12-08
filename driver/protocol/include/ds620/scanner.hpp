@@ -78,9 +78,10 @@ private:
 using WhiteProfile = std::vector<float>;
 inline constexpr uint32_t kPageWidth = 2480;
 
-// Turns the native planar rows from scanPage (always 300 dpi) into packed RGB at `dpi`. Drops the calibration
+// Turns the native planar rows from scanPage (300 dpi across; 300 down, or 600 down when scanned above 300 dpi)
+// into packed RGB at `dpi` (use the same dpi as scanPage). Drops the calibration
 // rows at the top and the unused sensor margin at the sides, applies `white` if given (it may be null), then
-// box-filters down to `dpi`. The result is A4-wide (2480 px at 300 dpi); Dark rows after the paper's end are
+// resamples (area average down, bilinear up) to `dpi`. The result is A4-wide (2480 px at 300 dpi); Dark rows after the paper's end are
 // trimmed. `rawLines` counts rows, not plane lines.
 void unpackPage(const std::vector<uint8_t>& raw, uint32_t rawWidth, uint32_t rawLines, uint32_t dpi,
                 const WhiteProfile* white, std::vector<uint8_t>& rgb, uint32_t& width, uint32_t& height);

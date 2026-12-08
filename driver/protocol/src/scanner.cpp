@@ -288,9 +288,13 @@ Error Scanner::scanPage(uint32_t dpi, std::vector<uint8_t>& image, uint32_t& wid
     if ((e = step("send96", false, {0x2a, 0, 0x96, 0, 0, 1, 0, 0, 2, 0}, {0, 0x78}, 0)) != Error::Ok) return e;
     if ((e = step("send83", false, {0x2a, 0, 0x83, 0, 0, 0, 0, 0, 0x12, 0},
                   {4, 0, 0, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 4, 0}, 0)) != Error::Ok) return e;
-    uint8_t res0 = static_cast<uint8_t>(dpi >> 8), res1 = static_cast<uint8_t>(dpi);
+    // Brother's driver scans 600 dpi as 300 across x 600 down; the rest is software (log: IO XRes 300 / YRes 600).
+    const bool tall = dpi > 300;
+    const uint8_t xRes0 = 0x01, xRes1 = 0x2c;
+    const uint8_t yRes0 = tall ? 0x02 : 0x01, yRes1 = tall ? 0x58 : 0x2c;
+    const uint8_t len0 = tall ? 0x21 : 0x10, len1 = tall ? 0xc0 : 0xe0;
     if ((e = step("window", false, {0x24, 0, 0, 0, 0, 0, 0, 0, 0x4f, 0},
-                  {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x47, 0x00, 0x00, res0, res1, res0, res1, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x28, 0x80, 0x00, 0x00, 0x43, 0x80, 0x80, 0x80, 0x80, 0x05, 0x08, 0x00, 0x00, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xff, 0x1d, 0xe0, 0xff, 0x00, 0x1e, 0x60, 0x10, 0xe0, 0x10, 0x00, 0x00, 0x64, 0x00, 0x64, 0x00, 0x64, 0x80, 0x00, 0x00, 0x00, 0x0b, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00},
+                  {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x47, 0x00, 0x00, xRes0, xRes1, yRes0, yRes1, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x28, 0x80, 0x00, 0x00, 0x43, 0x80, 0x80, 0x80, 0x80, 0x05, 0x08, 0x00, 0x00, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xff, 0x1d, 0xe0, 0xff, 0x00, 0x1e, 0x60, len0, len1, 0x10, 0x00, 0x00, 0x64, 0x00, 0x64, 0x00, 0x64, 0x80, 0x00, 0x00, 0x00, 0x0b, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00},
                   0)) != Error::Ok) return e;
     if ((e = step("reserve", false, {0x16, 0, 0, 0, 0, 0, 0, 0, 0, 0}, {}, 0)) != Error::Ok) return e;
     if ((e = step("scan", false, {0x1b, 0, 0, 0, 0, 0x80, 0, 0, 0, 0}, {}, 0)) != Error::Ok) return e;
@@ -333,45 +337,81 @@ Error Scanner::scanPage(uint32_t dpi, std::vector<uint8_t>& image, uint32_t& wid
     return e;
 }
 
+namespace {
+struct Tap {
+    uint32_t index;
+    float weight;
+};
+
+// Source taps for each of `outCount` samples when resampling `srcCount` at srcDpi to dstDpi: area average when
+// shrinking, linear interpolation when enlarging.
+std::vector<std::vector<Tap>> makeTaps(uint32_t srcCount, uint32_t srcDpi, uint32_t outCount, uint32_t dstDpi) {
+    std::vector<std::vector<Tap>> taps(outCount);
+    const double step = static_cast<double>(srcDpi) / dstDpi;
+    for (uint32_t o = 0; o < outCount; ++o) {
+        if (dstDpi > srcDpi) {
+            const double pos = std::max(0.0, std::min<double>(srcCount - 1, (o + 0.5) * step - 0.5));
+            const uint32_t i0 = static_cast<uint32_t>(pos), i1 = std::min(i0 + 1, srcCount - 1);
+            const float f = static_cast<float>(pos - i0);
+            taps[o] = {{i0, 1 - f}, {i1, f}};
+        } else {
+            const double lo = o * step, hi = std::min<double>(srcCount, (o + 1) * step);
+            for (uint32_t i = static_cast<uint32_t>(lo); i < srcCount && i < hi; ++i) {
+                const double w = std::min<double>(i + 1, hi) - std::max<double>(i, lo);
+                if (w > 0) taps[o].push_back({i, static_cast<float>(w / (hi - lo))});
+            }
+        }
+    }
+    return taps;
+}
+}  // namespace
+
 void unpackPage(const std::vector<uint8_t>& raw, uint32_t rawWidth, uint32_t rawLines, uint32_t dpi,
                 const WhiteProfile* white, std::vector<uint8_t>& rgb, uint32_t& width, uint32_t& height) {
-    // Measured on the test page: the paper spans sensor columns 8..2487 and starts at row 68.
+    // Measured on the test page at 300 dpi: the paper spans sensor columns 8..2487 and starts at row 68.
+    // Above 300 dpi the scanner steps 600 dpi down the page but stays at 300 dpi across, so rows double.
     constexpr uint32_t kLeft = 8, kWidth = kPageWidth, kTop = 68, kNativeDpi = 300;
     rgb.clear();
     width = height = 0;
+    const uint32_t rowDpi = dpi > kNativeDpi ? 600 : kNativeDpi;
+    const uint32_t rowScale = rowDpi / kNativeDpi;
     const size_t rowBytes = static_cast<size_t>(rawWidth) * 3;
-    if (dpi == 0 || dpi > kNativeDpi || rawWidth < kLeft + kWidth || rawLines <= kTop ||
+    if (dpi == 0 || dpi > 600 || rawWidth < kLeft + kWidth || rawLines <= kTop * rowScale ||
         raw.size() < rowBytes * rawLines || (white != nullptr && white->size() != kWidth * 3)) {
         return;
     }
     // The scanner keeps reading dark rows after the paper ends; drop them. A paper row's mean (green plane,
     // sampled) is far above the dark rows' (~10-30).
+    // Measured at 400 dpi: the 600-row mode starts about 10 rows later than 2x the 300-row offset.
+    const uint32_t top = rowScale > 1 ? kTop * rowScale + 10 : kTop;
     uint32_t paperEnd = rawLines;
-    while (paperEnd > kTop + 1) {
+    while (paperEnd > top + 1) {
         const uint8_t* plane = raw.data() + (paperEnd - 1) * rowBytes + rawWidth + kLeft;
         uint32_t sum = 0, count = 0;
         for (uint32_t x = 0; x < kWidth; x += 8, ++count) sum += plane[x];
         if (sum / count >= 100) break;
         --paperEnd;
     }
-    const uint32_t srcHeight = paperEnd - kTop;
+    const uint32_t srcHeight = paperEnd - top;
     width = kWidth * dpi / kNativeDpi;
-    height = srcHeight * dpi / kNativeDpi;
+    height = static_cast<uint32_t>(static_cast<uint64_t>(srcHeight) * dpi / rowDpi);
+    const auto xTaps = makeTaps(kWidth, kNativeDpi, width, dpi);
+    const auto yTaps = makeTaps(srcHeight, rowDpi, height, dpi);
     rgb.resize(static_cast<size_t>(width) * height * 3);
     for (uint32_t y = 0; y < height; ++y) {
-        const uint32_t y0 = y * kNativeDpi / dpi, y1 = std::max(y0 + 1, (y + 1) * kNativeDpi / dpi);
         for (uint32_t x = 0; x < width; ++x) {
-            const uint32_t x0 = x * kNativeDpi / dpi, x1 = std::max(x0 + 1, (x + 1) * kNativeDpi / dpi);
             for (uint32_t c = 0; c < 3; ++c) {
                 float sum = 0;
-                for (uint32_t sy = y0; sy < y1; ++sy) {
-                    const uint8_t* plane = raw.data() + (kTop + sy) * rowBytes + c * rawWidth + kLeft;
-                    for (uint32_t sx = x0; sx < x1; ++sx) {
-                        sum += white ? std::min(255.0f, plane[sx] * (*white)[sx * 3 + c]) : plane[sx];
+                for (const Tap& ty : yTaps[y]) {
+                    const uint8_t* plane = raw.data() + (top + ty.index) * rowBytes + c * rawWidth + kLeft;
+                    float row = 0;
+                    for (const Tap& tx : xTaps[x]) {
+                        row += tx.weight * (white ? std::min(255.0f, plane[tx.index] * (*white)[tx.index * 3 + c])
+                                                  : plane[tx.index]);
                     }
+                    sum += ty.weight * row;
                 }
-                rgb[(static_cast<size_t>(y) * width + x) * 3 + c] =
-                    static_cast<uint8_t>(sum / ((y1 - y0) * (x1 - x0)));
+                rgb[(static_cast<size_t>(y) * width + x) * 3 + c] = static_cast<uint8_t>(std::min(255.0f, sum + 0.5f));
             }
         }
     }

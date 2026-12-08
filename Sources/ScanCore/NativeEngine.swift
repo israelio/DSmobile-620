@@ -7,7 +7,7 @@ public final class NativeEngine: ScanEngine, @unchecked Sendable {
     private let client: HelperClient
     private let requestTimeout: TimeInterval
     private let scanTimeout: TimeInterval
-    static let maxNativeDPI = 300
+    static let maxNativeDPI = 600
     let tempRoot: URL
     private let helperURL: URL
 
@@ -44,8 +44,7 @@ public final class NativeEngine: ScanEngine, @unchecked Sendable {
         let dir = tempRoot.appendingPathComponent(String(UUID().uuidString.prefix(8)))
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir) }
-        // The sensor is 300 dpi across. The window's resolution field is ignored at 150 and only doubles the
-        // vertical resolution at 600, so the helper scans at 300 and downsizes; anything above is capped.
+        // Hardware scans 300x300 (up to 300 dpi) or 300 across x 600 down (above); the helper resamples to dpi.
         let dpi = max(ScanSettings.dpiRange.lowerBound, min(Self.maxNativeDPI, s.dpi))
         let reply = try await send("scan", ["dpi": dpi, "outDir": dir.path], timeout: scanTimeout + Double(s.timeoutSeconds), retry: false)
         let files = (reply["files"] as? [String]) ?? []

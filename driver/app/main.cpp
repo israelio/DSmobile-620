@@ -171,7 +171,7 @@ int helper() {
             for (int page = 0; page < 100; ++page) {
                 std::vector<uint8_t> image, rgb;
                 uint32_t width = 0, lines = 0, outWidth = 0, outHeight = 0;
-                const ds620::Error scanned = scanner.scanPage(300, image, width, lines);
+                const ds620::Error scanned = scanner.scanPage(dpi, image, width, lines);
                 if (scanned == ds620::Error::Argument) {  // scanPage found the feeder empty
                     failed = page == 0;
                     if (failed) replyError(id, "noPaper", "No paper in the feeder.");
@@ -342,7 +342,7 @@ int run(const char* command, bool mock, bool skipActivation) {
         const char* path = std::getenv("DS620_OUTFILE");
         std::vector<uint8_t> image;
         uint32_t width = 0, lines = 0;
-        ds620::Error scanned = scanner.scanPage(300, image, width, lines);
+        ds620::Error scanned = scanner.scanPage(dpi, image, width, lines);
         std::vector<uint8_t> rgb;
         uint32_t outWidth = 0, outHeight = 0;
         if (scanned == ds620::Error::Ok) {

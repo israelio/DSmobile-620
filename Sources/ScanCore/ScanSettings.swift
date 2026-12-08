@@ -87,7 +87,7 @@ public struct ScanSettings: Codable, Equatable, Sendable {
 
     /// The scanner's optical range is 72...600 dpi.
     public static let dpiRange = 72...600
-    public static let dpiChoices = [75, 100, 150, 200, 300, 400, 600]
+    public static let dpiChoices = [75, 150, 200, 300, 400, 500, 600]
 
     /// Effective scan area in inches, honoring orientation.
     public var effectiveSize: (width: Double, length: Double) {
