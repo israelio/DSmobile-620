@@ -40,7 +40,7 @@ struct StagePreview: View {
             .overlay(alignment: .topTrailing) { controls }
         }
         // Fit view needs ~2x the point size for retina; zoomed view uses the full scan.
-        .task(id: Key(id: page.id, zoomed: zoom > 1, settings: page.settings)) {
+        .task(id: Key(id: page.id, zoomed: zoom > 1, rotation: page.rotation, settings: page.settings)) {
             try? await Task.sleep(for: .milliseconds(120))      // debounce slider drags
             if Task.isCancelled { return }
             let p = page, side: Double = zoom > 1 ? 12000 : 2600
@@ -49,7 +49,7 @@ struct StagePreview: View {
         .onChange(of: page.id) { reset() }
     }
 
-    private struct Key: Equatable { let id: UUID; let zoomed: Bool; let settings: ScanSettings }
+    private struct Key: Equatable { let id: UUID; let zoomed: Bool; let rotation: Int; let settings: ScanSettings }
 
     private var controls: some View {
         HStack(spacing: 4) {
