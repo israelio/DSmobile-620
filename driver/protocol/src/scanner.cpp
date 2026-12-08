@@ -384,15 +384,16 @@ void unpackPage(const std::vector<uint8_t>& raw, uint32_t rawWidth, uint32_t raw
         return;
     }
     // The scanner keeps reading dark rows after the paper ends; drop them. A paper row's mean (green plane,
-    // sampled) is far above the dark rows' (~10-30).
+    // sampled) is far above the dark rows' (~10-30). Narrow paper such as an ID card covers only part of the
+    // width, so a row counts as paper when enough samples are bright, not when the whole row averages bright.
     // Measured at 400 dpi: the 600-row mode starts about 10 rows later than 2x the 300-row offset.
     const uint32_t top = rowScale > 1 ? kTop * rowScale + 10 : kTop;
     uint32_t paperEnd = rawLines;
     while (paperEnd > top + 1) {
         const uint8_t* plane = raw.data() + (paperEnd - 1) * rowBytes + rawWidth + kLeft;
-        uint32_t sum = 0, count = 0;
-        for (uint32_t x = 0; x < kWidth; x += 8, ++count) sum += plane[x];
-        if (sum / count >= 100) break;
+        uint32_t bright = 0, count = 0;
+        for (uint32_t x = 0; x < kWidth; x += 8, ++count) bright += plane[x] >= 100;
+        if (bright * 20 >= count) break;  // at least 5% of the row
         --paperEnd;
     }
     const uint32_t srcHeight = paperEnd - top;

@@ -65,7 +65,21 @@ void testPartialPreview() {
     }
 }
 
+// Narrow paper (an ID card) fills a third of the width; its rows must not be trimmed as dark.
+void testNarrowPaperKept() {
+    const uint32_t rawWidth = 2592, rows = 400;
+    std::vector<uint8_t> raw(static_cast<size_t>(rawWidth) * 3 * rows, 20);
+    for (uint32_t y = 68; y < 300; ++y)
+        for (uint32_t c = 0; c < 3; ++c)
+            for (uint32_t x = 8 + 800; x < 8 + 1600; ++x) raw[(static_cast<size_t>(y) * 3 + c) * rawWidth + x] = 220;
+    std::vector<uint8_t> rgb;
+    uint32_t width = 0, height = 0;
+    ds620::unpackPage(raw, rawWidth, rows, 300, nullptr, rgb, width, height, 300);
+    expect(height == 300 - 68, "card height kept, dark rows below trimmed");
+}
+
 int main() {
+    testNarrowPaperKept();
     testInquiry();
     testFailedStatus();
     testSecondInquiry();
