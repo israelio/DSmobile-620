@@ -105,11 +105,8 @@ struct CropOverlay: View {
                 // Rotation arrow near a corner the pointer approaches (⌘-drag it to tilt the image).
                 if let h = hover ?? activeCorner(box), let i = nearestCorner(box, to: h),
                    isRotating || hypot(corners(box)[i].x - h.x, corners(box)[i].y - h.y) < Self.rotateRadius {
-                    let c = corners(box)[i]
-                    let out = CGPoint(x: c.x + (i % 2 == 0 ? -20 : 20), y: c.y + (i < 2 ? -20 : 20))
-                    Image(systemName: i % 2 == 0 ? "arrow.counterclockwise.circle.fill" : "arrow.clockwise.circle.fill")
-                        .font(.system(size: 22)).foregroundStyle(.white, Theme.cyan)
-                        .shadow(radius: 2).position(out).allowsHitTesting(false)
+                    RotateArrows(corner: corners(box)[i], outward: i)
+                        .allowsHitTesting(false)
                 }
             }
             .onContinuousHover { phase in
@@ -131,7 +128,11 @@ struct CropOverlay: View {
                             rotCorner = i
                         } else { mode = .pan }
                     }
-                    else if case .draw = mode, zoom > 1 { mode = .pan }
+                    else if case .draw = mode, let i = nearestCorner(box, to: v.startLocation),
+                            hypot(corners(box)[i].x - v.startLocation.x, corners(box)[i].y - v.startLocation.y) < Self.rotateRadius {
+                        mode = .rotate(from: pointerAngle(v.startLocation, origin: origin, fit: fit)); rotBase = state.angle
+                        rotCorner = i                                                // press on the arrows tilts
+                    } else if case .draw = mode, zoom > 1 { mode = .pan }
                     panStart = pan.wrappedValue
                 }
                 switch mode {
@@ -181,5 +182,48 @@ struct CropOverlay: View {
         if let i = cs.indices.min(by: { hypot(cs[$0].x - p.x, cs[$0].y - p.y) < hypot(cs[$1].x - p.x, cs[$1].y - p.y) }),
            hypot(cs[i].x - p.x, cs[i].y - p.y) < 22 { return .resize(anchor: opposite[i]) }
         return box.contains(p) ? .move(r) : .draw
+    }
+}
+
+/// Two curved arrows hugging a crop corner, pointing both ways round, like the tilt handle in image editors.
+/// `outward` is the corner index (TL, TR, BL, BR); the arc is centred on the diagonal leaving the box.
+struct RotateArrows: View {
+    let corner: CGPoint
+    let outward: Int
+
+    private var paths: (arc: Path, heads: Path) {
+        let dir = [(-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)][outward]
+        let mid = atan2(dir.1, dir.0), span = 0.62, r: CGFloat = 26
+        func pt(_ a: Double) -> CGPoint { CGPoint(x: corner.x + r * cos(a), y: corner.y + r * sin(a)) }
+        let arc = Path { p in
+            p.move(to: pt(mid - span))
+            for k in 1...16 { p.addLine(to: pt(mid - span + 2 * span * Double(k) / 16)) }
+        }
+        func head(at a: Double, forward t: Double) -> Path {
+            let tip = CGPoint(x: pt(a).x - sin(a) * t * 8, y: pt(a).y + cos(a) * t * 8)
+            let base = pt(a)
+            let n = CGPoint(x: cos(a) * 5.5, y: sin(a) * 5.5)
+            return Path { p in
+                p.move(to: tip)
+                p.addLine(to: CGPoint(x: base.x + n.x, y: base.y + n.y))
+                p.addLine(to: CGPoint(x: base.x - n.x, y: base.y - n.y))
+                p.closeSubpath()
+            }
+        }
+        let heads = Path { p in
+            p.addPath(head(at: mid - span, forward: -1))
+            p.addPath(head(at: mid + span, forward: 1))
+        }
+        return (arc, heads)
+    }
+
+    var body: some View {
+        let (arc, heads) = paths
+        return ZStack {
+            arc.stroke(.white, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+            heads.stroke(.white, style: StrokeStyle(lineWidth: 3, lineJoin: .round))
+            arc.stroke(Theme.cyan, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+            heads.fill(Theme.cyan)
+        }.shadow(color: .black.opacity(0.4), radius: 1.5)
     }
 }
