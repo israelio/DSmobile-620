@@ -79,9 +79,7 @@ Error Scanner::commandOnce(bool dataIn, const uint8_t* cdb, uint8_t cdbLength, u
     block.dataTransferLength = dataLength;
     block.flags = dataIn ? kCbwFlagIn : 0;
     block.lun = 0;
-    if (const char* lun = std::getenv("DS620_LUN")) block.lun = static_cast<uint8_t>(std::atoi(lun));
     block.cbLength = cdbLength;
-    if (const char* override = std::getenv("DS620_CBLEN")) block.cbLength = static_cast<uint8_t>(std::atoi(override));
     std::memcpy(block.cb, cdb, cdbLength);
 
     uint32_t sent = 0;
@@ -205,7 +203,7 @@ Error Scanner::tunnel(bool dataIn, const uint8_t* cdb, uint8_t cdbLength, uint8_
 // Image data is read straight from device memory with a plain (untunnelled) vendor CDB.
 Error Scanner::readMemory(uint32_t address, uint8_t* data, uint32_t length, uint32_t timeoutMs) {
     while (length > 0) {
-        uint32_t limit = std::getenv("DS620_BIG") ? 0x100000 : 0x10000;
+        const uint32_t limit = 0x10000;
         uint32_t chunk = length < limit ? length : limit;
         uint8_t cdb[16] = {};
         cdb[0] = 0xc3;
@@ -280,30 +278,12 @@ Error Scanner::scanPage(uint32_t dpi, std::vector<uint8_t>& image, uint32_t& wid
         return e;
     };
     Error e;
-    if (std::getenv("DS620_MIMIC")) {
-        uint8_t w[2];
-        vendorGet(3, w, 2, 5000);
-        vendorGet(4, w, 2, 5000);
-        step("inquiry165", true, {0x12, 0, 0, 0, 0xa5, 0}, {}, 165);
-        step("nvm", true, {0x28, 0, 0x69, 0, 0x0a, 0x0d, 0, 0, 0x80, 0}, {}, 128);
-        vendorGet(3, w, 2, 5000);
-        vendorGet(4, w, 2, 5000);
-        step("nvm", true, {0x28, 0, 0x69, 0, 0x0a, 0x0d, 0, 0, 0x80, 0}, {}, 128);
-    }
     if ((e = step("inquiry5", true, {0x12, 0, 0, 0, 5, 0}, {}, 5)) != Error::Ok) return e;
     if ((e = step("inquiry165", true, {0x12, 0, 0, 0, 0xa5, 0}, {}, 165)) != Error::Ok) return e;
     if ((e = step("nvm", true, {0x28, 0, 0x69, 0, 0x0a, 0x0d, 0, 0, 0x80, 0}, {}, 128)) != Error::Ok) return e;
     if ((e = step("adf", true, {0x08, 0, 0, 0, 2, 0, 0, 0, 0, 0}, {}, 2)) != Error::Ok) return e;
     if (buffer[0] != 1) return Error::Argument;  // no paper
-    if (std::getenv("DS620_MIMIC")) {
-        step("nvm", true, {0x28, 0, 0x69, 0, 0x0a, 0x0d, 0, 0, 0x80, 0}, {}, 128);
-        step("param", true, {0x28, 0, 0xa0, 0, 0x0a, 0x0d, 0, 0, 2, 0}, {}, 2);
-        step("adf", true, {0x08, 0, 0, 0, 2, 0, 0, 0, 0, 0}, {}, 2);
-    }
     if ((e = step("param", true, {0x28, 0, 0xa0, 0, 0x0a, 0x0d, 0, 0, 2, 0}, {}, 2)) != Error::Ok) return e;
-    if (std::getenv("DS620_MIMIC2")) {
-        if ((e = step("powersave", false, {0x2a, 0, 0xa2, 0, 0, 0, 0, 0, 2, 0}, {0x00, 0x0f}, 0)) != Error::Ok) return e;
-    }
     if ((e = step("send95", false, {0x2a, 0, 0x95, 0, 0, 1, 0, 0, 2, 0}, {0, 0x78}, 0)) != Error::Ok) return e;
     if ((e = step("send96", false, {0x2a, 0, 0x96, 0, 0, 1, 0, 0, 2, 0}, {0, 0x78}, 0)) != Error::Ok) return e;
     if ((e = step("send83", false, {0x2a, 0, 0x83, 0, 0, 0, 0, 0, 0x12, 0},
@@ -339,18 +319,6 @@ Error Scanner::scanPage(uint32_t dpi, std::vector<uint8_t>& image, uint32_t& wid
             static auto t0 = std::chrono::steady_clock::now();
             auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count();
             std::fprintf(stderr, "chunk at %lld ms\n", static_cast<long long>(ms));
-            if (std::getenv("DS620_REREAD") && lines >= 800 && lines < 1100) {
-                std::vector<uint8_t> again(size);
-                Error r = readMemory(poll.address, again.data(), size, 10000);
-                std::fprintf(stderr, "reread: %d same=%d\n", static_cast<int>(r),
-                             std::memcmp(again.data(), image.data() + offset, size) == 0);
-            }
-        }
-        if (const char* alt = std::getenv("DS620_ALT")) {
-            std::vector<uint8_t> other(size);
-            if (readMemory(poll.address + static_cast<uint32_t>(std::strtoul(alt, nullptr, 16)), other.data(), size, 10000) == Error::Ok) {
-                if (FILE* f = std::fopen("/tmp/alt.raw", "ab")) { std::fwrite(other.data(), 1, size, f); std::fclose(f); }
-            }
         }
         width = poll.width;
         lines += poll.lines;

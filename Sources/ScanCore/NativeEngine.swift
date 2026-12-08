@@ -8,12 +8,31 @@ public final class NativeEngine: ScanEngine, @unchecked Sendable {
     private let requestTimeout: TimeInterval
     private let scanTimeout: TimeInterval
     let tempRoot: URL
+    private let helperURL: URL
 
     public init(helper: URL, requestTimeout: TimeInterval = 30, scanTimeout: TimeInterval = 300) {
         signal(SIGPIPE, SIG_IGN)
+        helperURL = helper
         client = HelperClient(executable: helper, arguments: ["helper"])
         self.requestTimeout = requestTimeout; self.scanTimeout = scanTimeout
         tempRoot = URL(fileURLWithPath: "/tmp/ds620-scan-\(getpid())")
+    }
+
+    public var canInstallDriver: Bool { true }
+
+    /// Runs `DS620 activate`, which submits the system-extension request. macOS may then ask the user to
+    /// approve it in System Settings, Privacy & Security.
+    public func installDriver() async throws -> String {
+        let exe = helperURL
+        return try await Task.detached {
+            let p = Process(); p.executableURL = exe; p.arguments = ["activate"]
+            let out = Pipe(); p.standardOutput = out; p.standardError = out
+            try p.run(); p.waitUntilExit()
+            let text = String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            if p.terminationStatus != 0 { throw ScanError.scannerFailure(text.isEmpty ? "Driver install failed." : text) }
+            return text
+        }.value
     }
 
     public func shutdown() { Task { await client.shutdown() } }

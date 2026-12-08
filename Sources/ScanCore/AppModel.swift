@@ -86,6 +86,13 @@ public final class AppModel {
 
     public func deviceInfo() async -> DeviceInfo? { try? await engine.deviceInfo() }
 
+    public var canInstallDriver: Bool { engine.canInstallDriver }
+
+    public func installDriver() async {
+        do { error = try await engine.installDriver(); lastError = nil }
+        catch { self.error = error.localizedDescription }
+    }
+
     public func calibrate() async {
         do { try await engine.calibrate() } catch { self.error = error.localizedDescription }
     }

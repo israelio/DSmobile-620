@@ -49,6 +49,10 @@ public protocol ScanEngine: Sendable {
 
 public extension ScanEngine {
     func status() async -> DeviceStatus? { nil }
+    /// True when the engine can install its own driver (first-run setup).
+    var canInstallDriver: Bool { false }
+    /// Installs/activates the driver; returns a message for the user.
+    func installDriver() async throws -> String { throw ScanError.scannerFailure("This engine has no driver to install.") }
 }
 
 /// Hardware-free engine: replays fixture images, can be told to fail.

@@ -242,6 +242,9 @@ struct ErrorBanner: View {
         HStack {
             Image(systemName: "exclamationmark.triangle.fill")
             Text(text); Spacer()
+            if model.lastError == .deviceNotFound && model.canInstallDriver {
+                Button("Install driver") { Task { await model.installDriver() } }
+            }
             if retry { Button("Retry") { Task { await model.scan() } } }
             Button("Dismiss") { model.error = nil }
         }.font(.system(size: 13)).padding(.horizontal, 18).padding(.vertical, 8).background(Theme.danger.opacity(0.25))
