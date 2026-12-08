@@ -24,6 +24,15 @@ public enum ImagePipeline {
         return ctx.makeImage() ?? img
     }
 
+    /// Vertical flip.
+    public static func flipVertical(_ img: CGImage) -> CGImage {
+        guard let ctx = CGContext(data: nil, width: img.width, height: img.height, bitsPerComponent: 8, bytesPerRow: 0, space: rgb,
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return img }
+        ctx.translateBy(x: 0, y: CGFloat(img.height)); ctx.scaleBy(x: 1, y: -1)
+        ctx.draw(img, in: CGRect(x: 0, y: 0, width: img.width, height: img.height))
+        return ctx.makeImage() ?? img
+    }
+
     public static func tone(_ img: CGImage, _ s: ScanSettings) -> CGImage {
         var c = CIImage(cgImage: img)
         let gray = s.mode != .color

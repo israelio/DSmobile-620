@@ -85,6 +85,29 @@ public final class Batch {
         return new
     }
 
+    /// Flips pages as seen (after mirror and rotation), horizontally or vertically. The current view is baked into
+    /// the pixels first so the flip means what the user sees. New ids so autosave rewrites the files.
+    @discardableResult
+    public func flip(_ ids: Set<UUID>? = nil, horizontal: Bool) -> [UUID: UUID] {
+        let t = ids ?? selection
+        var renamed: [UUID: UUID] = [:]
+        guard pages.contains(where: { t.contains($0.id) }) else { return renamed }
+        snapshot()
+        for i in pages.indices where t.contains(pages[i].id) {
+            var p = pages[i]
+            var img = p.settings.mirror ? ImagePipeline.mirror(p.raw) : p.raw
+            img = ImagePipeline.rotate(img, degrees: ImagePipeline.totalRotation(p))
+            p.raw = horizontal ? ImagePipeline.mirror(img) : ImagePipeline.flipVertical(img)
+            p.settings.mirror = false; p.settings.rotation = 0; p.rotation = 0
+            let old = p.id, new = UUID(); p.id = new
+            pages[i] = p
+            if selection.remove(old) != nil { selection.insert(new) }
+            if lastClicked == old { lastClicked = new }
+            renamed[old] = new
+        }
+        return renamed
+    }
+
     /// Manual duplex: the first `n` pages are fronts, the rest are backs scanned from the flipped stack (so last sheet first).
     /// Interleaves to front1, back1, front2, back2... Returns false and changes nothing unless there are exactly n backs.
     @discardableResult

@@ -86,6 +86,8 @@ struct BatchGrid: View {
         return HStack(spacing: 6) {
             Button { b.rotate(by: -90) } label: { Image(systemName: "rotate.left") }.help("Rotate left")
             Button { b.rotate(by: 90) } label: { Image(systemName: "rotate.right") }.help("Rotate right")
+            Button { b.flip(horizontal: true) } label: { Image(systemName: "arrow.left.and.right.righttriangle.left.righttriangle.right") }.help("Mirror horizontally")
+            Button { b.flip(horizontal: false) } label: { Image(systemName: "arrow.up.and.down.righttriangle.up.righttriangle.down") }.help("Mirror vertically")
             Button { b.move(by: -1) } label: { Image(systemName: "arrow.left") }.help("Move earlier")
             Button { b.move(by: 1) } label: { Image(systemName: "arrow.right") }.help("Move later")
             Button { b.duplicate() } label: { Image(systemName: "plus.square.on.square") }.help("Duplicate")

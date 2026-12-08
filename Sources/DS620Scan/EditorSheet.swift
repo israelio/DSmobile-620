@@ -26,6 +26,8 @@ struct EditorSheet: View {
                     Spacer()
                     Button { model.batch.rotate([current], by: -90) } label: { Image(systemName: "rotate.left") }
                     Button { model.batch.rotate([current], by: 90) } label: { Image(systemName: "rotate.right") }
+                    Button { flip(horizontal: true) } label: { Image(systemName: "arrow.left.and.right.righttriangle.left.righttriangle.right") }.help("Mirror horizontally")
+                    Button { flip(horizontal: false) } label: { Image(systemName: "arrow.up.and.down.righttriangle.up.righttriangle.down") }.help("Mirror vertically")
                     if cropping {
                         Button("Apply crop") {
                             if let n = model.batch.crop(id: current, to: cropRect) { current = n }
@@ -44,6 +46,11 @@ struct EditorSheet: View {
                 }
             } else { Text("No page"); Button("Close") { dismiss() } }
         }.padding(20).frame(minWidth: 560).themedSurface()
+    }
+
+    private func flip(horizontal: Bool) {
+        cropping = false
+        if let n = model.batch.flip([current], horizontal: horizontal)[current] { current = n }
     }
 
     private func step(_ d: Int) {

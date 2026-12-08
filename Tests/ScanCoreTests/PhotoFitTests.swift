@@ -23,3 +23,37 @@ final class PhotoFitTests: XCTestCase {
         XCTAssertNil(ImagePipeline.fitPhoto(TestImages.solid(500, 400, gray: 0.9)))
     }
 }
+
+final class FlipTests: XCTestCase {
+    private func page() -> Page {
+        let ctx = CGContext(data: nil, width: 40, height: 20, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        ctx.setFillColor(gray: 1, alpha: 1); ctx.fill(CGRect(x: 0, y: 0, width: 40, height: 20))
+        ctx.setFillColor(gray: 0, alpha: 1); ctx.fill(CGRect(x: 0, y: 10, width: 10, height: 10))   // top-left black
+        return Page(raw: ctx.makeImage()!, kind: .document)
+    }
+
+    private func isBlack(_ img: CGImage, x: Int, y: Int) -> Bool {   // y from top
+        let ctx = CGContext(data: nil, width: img.width, height: img.height, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        ctx.draw(img, in: CGRect(x: 0, y: 0, width: img.width, height: img.height))
+        return ctx.data!.load(fromByteOffset: y * ctx.bytesPerRow + x * 4, as: UInt8.self) < 128
+    }
+
+    func testFlipHorizontalAndVertical() {
+        let b = Batch(); let p = page(); b.append(p)
+        let n1 = b.flip([p.id], horizontal: true)[p.id]!
+        XCTAssertTrue(isBlack(ImagePipeline.render(b.pages[0]), x: 35, y: 5))     // now top-right
+        b.flip([n1], horizontal: false)
+        XCTAssertTrue(isBlack(ImagePipeline.render(b.pages[0]), x: 35, y: 15))    // now bottom-right
+    }
+
+    func testFlipFollowsRotation() {
+        let b = Batch(); let p = page(); b.append(p)
+        b.rotate([p.id], by: 90)                // 20x40, black at top-right
+        b.flip([p.id], horizontal: true)        // as seen: black moves top-left
+        let r = ImagePipeline.render(b.pages[0])
+        XCTAssertEqual(r.width, 20)
+        XCTAssertTrue(isBlack(r, x: 5, y: 5))
+    }
+}
