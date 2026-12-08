@@ -62,6 +62,7 @@ void usage() {
                  "usage: ds620ctl inquiry [--mock]\n"
                  "\n"
                  "  helper          JSON-lines server for the DS620 Scan app (no activation)\n"
+                 "  activate        install and activate DS620Driver (first-run setup)\n"
                  "  deactivate      remove DS620Driver so another driver can claim the scanner\n"
                  "  calibrate       scan a blank white sheet and save the white profile\n"
                  "  adf             read the document feeder status\n"
@@ -436,6 +437,17 @@ int main(int argc, char** argv) {
         }
     }
     if (command != nullptr && std::strcmp(command, "helper") == 0) return helper();
+    if (command != nullptr && std::strcmp(command, "activate") == 0) {
+        std::string message;
+        ds620::Activation result = ds620::activateDriver(message);
+        if (result == ds620::Activation::Failed) {
+            std::fprintf(stderr, "activation: %s\n", message.empty() ? "failed" : message.c_str());
+            return 1;
+        }
+        std::printf(result == ds620::Activation::NeedsReboot ? "DS620Driver becomes active after a reboot.\n"
+                                                             : "DS620Driver is active.\n");
+        return 0;
+    }
     if (command != nullptr && std::strcmp(command, "deactivate") == 0) {
         std::string message;
         ds620::Activation result = ds620::deactivateDriver(message);

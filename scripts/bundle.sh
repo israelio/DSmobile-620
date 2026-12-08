@@ -6,13 +6,20 @@ swift build -c release --product DS620Scan
 APP="build/DS620 Scan.app"
 rm -rf "$APP"; mkdir -p "$APP/Contents/MacOS"
 cp "$(swift build -c release --show-bin-path)/DS620Scan" "$APP/Contents/MacOS/DS620Scan"
-./scripts/build-helper.sh
 mkdir -p "$APP/Contents/Helpers"
-cp build/ds620-twain-helper "$APP/Contents/Helpers/ds620-twain-helper"
+# Native driver app (with the dext inside). Built and signed by Xcode with its own entitlements and
+# provisioning profile; do not re-sign it here.
+(cd driver && DEVELOPMENT_TEAM="${DEVELOPMENT_TEAM:-7ZGBG87BM3}" just build app)
+cp -R driver/build/xcode/Build/Products/Debug/DS620.app "$APP/Contents/Helpers/DS620.app"
+# Optional legacy Rosetta TWAIN helper (needs the Brother driver installed): WITH_TWAIN=1
+if [ -n "$WITH_TWAIN" ]; then
+  ./scripts/build-helper.sh
+  cp build/ds620-twain-helper "$APP/Contents/Helpers/ds620-twain-helper"
+fi
 # A stable identity keeps macOS privacy (TCC) grants across rebuilds; ad-hoc ("-") changes identity every build.
 SIGN_ID="${SIGN_ID:-$(security find-identity -v -p codesigning | sed -n 's/.*"\(Apple Development:[^"]*\)".*/\1/p' | head -1)}"
 SIGN_ID="${SIGN_ID:--}"
-codesign --force --sign "$SIGN_ID" "$APP/Contents/Helpers/ds620-twain-helper"
+[ -f "$APP/Contents/Helpers/ds620-twain-helper" ] && codesign --force --sign "$SIGN_ID" "$APP/Contents/Helpers/ds620-twain-helper"
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -26,6 +33,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
  <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 PLIST
-codesign --force --sign "$SIGN_ID" "$APP"
-codesign --verify --deep --strict "$APP"
+codesign --force --sign "$SIGN_ID" "$APP"   # outer app only; no --deep, keeps the driver app signature
+codesign --verify --strict "$APP"
+codesign --verify --deep --strict "$APP/Contents/Helpers/DS620.app"
+ditto -c -k --keepParent "$APP" build/DS620-Scan.zip
 echo "Built $APP"
