@@ -82,20 +82,24 @@ struct CropOverlay: View {
 
     private enum Mode { case move(CGRect), resize(anchor: CGPoint), draw, pan, rotate(from: Double) }
     private static let rotateRadius: CGFloat = 48
+    private static let margin: CGFloat = 56
 
     var body: some View {
-        GeometryReader { g in
+        GeometryReader { full in
+            // The view is inset by `m` inside its hit area so the tilt arrows, which stick out past the image, stay clickable.
+            let m = Self.margin
+            let g = (size: CGSize(width: max(1, full.size.width - 2 * m), height: max(1, full.size.height - 2 * m)), ())
             let base = g.size.width / g.size.height > aspect
                 ? CGSize(width: g.size.height * aspect, height: g.size.height)
                 : CGSize(width: g.size.width, height: g.size.width / aspect)
             let fit = CGSize(width: base.width * zoom, height: base.height * zoom)
-            let origin = CGPoint(x: (g.size.width - fit.width) / 2 + pan.wrappedValue.width,
-                                 y: (g.size.height - fit.height) / 2 + pan.wrappedValue.height)
+            let origin = CGPoint(x: m + (g.size.width - fit.width) / 2 + pan.wrappedValue.width,
+                                 y: m + (g.size.height - fit.height) / 2 + pan.wrappedValue.height)
             // A tilted image may be cropped past the page edge, as far as the rotated image and the view reach.
             let bounds: CGRect = {
                 guard abs(state.angle) > 0.05 else { return CropMath.unit }
                 let t = CropMath.tiltedBounds(degrees: state.angle, imageAspect: aspect)
-                let vis = CGRect(x: -origin.x / fit.width, y: -origin.y / fit.height,
+                let vis = CGRect(x: (m - origin.x) / fit.width, y: (m - origin.y) / fit.height,
                                  width: g.size.width / fit.width, height: g.size.height / fit.height)
                 let i = t.intersection(vis)
                 return i.isNull || i.width < 0.05 || i.height < 0.05 ? CropMath.unit : i.union(CropMath.unit.intersection(vis))
@@ -106,7 +110,7 @@ struct CropOverlay: View {
             ZStack {
                 // Tilted: the image spills past the page, so dim everything outside the box, not just the page.
                 Path { p in
-                    p.addRect(abs(state.angle) > 0.05 ? CGRect(origin: .zero, size: g.size) : CGRect(origin: origin, size: fit))
+                    p.addRect(abs(state.angle) > 0.05 ? CGRect(origin: CGPoint(x: m, y: m), size: g.size) : CGRect(origin: origin, size: fit))
                     p.addRect(box)
                 }
                     .fill(Color.black.opacity(0.5), style: FillStyle(eoFill: true))
@@ -165,6 +169,7 @@ struct CropOverlay: View {
                 }
             }.onEnded { _ in mode = nil; rotCorner = nil })
         }
+        .padding(-Self.margin)
     }
 
     @State private var rotCorner: Int?
