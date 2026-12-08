@@ -123,6 +123,10 @@ Error Scanner::commandOnce(bool dataIn, const uint8_t* cdb, uint8_t cdbLength, u
         return error;
     }
     if (statusBytes != kCswSize || status.signature != kCswSignature || status.tag != block.tag) {
+        if (std::getenv("DS620_DEBUG")) {
+            std::fprintf(stderr, "bad CSW: got %u bytes, signature %08x (want %08x), tag %u (want %u), status %u, data got %u\n",
+                         statusBytes, status.signature, kCswSignature, status.tag, block.tag, status.status, transferred);
+        }
         return Error::Protocol;
     }
     if (status.status != kCswStatusOk) {
