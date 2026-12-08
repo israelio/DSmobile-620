@@ -210,16 +210,16 @@ struct RotateArrows: View {
 
     private var paths: (arc: Path, heads: Path, dot: Path) {
         let dir = [(-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)][outward]
-        let mid = atan2(dir.1, dir.0) + angle * .pi / 180, span = 0.62, r: CGFloat = 26
+        let mid = atan2(dir.1, dir.0) + angle * .pi / 180, span = 0.7, r: CGFloat = 32
         func pt(_ a: Double) -> CGPoint { CGPoint(x: corner.x + r * cos(a), y: corner.y + r * sin(a)) }
         let arc = Path { p in
             p.move(to: pt(mid - span))
             for k in 1...16 { p.addLine(to: pt(mid - span + 2 * span * Double(k) / 16)) }
         }
         func head(at a: Double, forward t: Double) -> Path {
-            let tip = CGPoint(x: pt(a).x - sin(a) * t * 8, y: pt(a).y + cos(a) * t * 8)
+            let tip = CGPoint(x: pt(a).x - sin(a) * t * 12, y: pt(a).y + cos(a) * t * 12)
             let base = pt(a)
-            let n = CGPoint(x: cos(a) * 5.5, y: sin(a) * 5.5)
+            let n = CGPoint(x: cos(a) * 7.5, y: sin(a) * 7.5)
             return Path { p in
                 p.move(to: tip)
                 p.addLine(to: CGPoint(x: base.x + n.x, y: base.y + n.y))
@@ -231,20 +231,21 @@ struct RotateArrows: View {
             p.addPath(head(at: mid - span, forward: -1))
             p.addPath(head(at: mid + span, forward: 1))
         }
-        return (arc, heads, Path(ellipseIn: CGRect(x: pt(mid).x - 3, y: pt(mid).y - 3, width: 6, height: 6)))
+        return (arc, heads, Path(ellipseIn: CGRect(x: pt(mid).x - 6, y: pt(mid).y - 6, width: 12, height: 12)))
     }
 
     var body: some View {
         let (arc, heads, dot) = paths
-        let b = arc.boundingRect.union(heads.boundingRect).insetBy(dx: -4, dy: -4)
+        let b = arc.boundingRect.union(heads.boundingRect).insetBy(dx: -8, dy: -8)
         let shift = CGSize(width: max(0, -b.minX) - max(0, b.maxX - bounds.width),
                            height: max(0, -b.minY) - max(0, b.maxY - bounds.height))
         return ZStack {
-            arc.stroke(.white, style: StrokeStyle(lineWidth: 5, lineCap: .round))
-            heads.stroke(.white, style: StrokeStyle(lineWidth: 3, lineJoin: .round))
-            arc.stroke(Theme.cyan, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+            arc.stroke(.white, style: StrokeStyle(lineWidth: 7, lineCap: .round))
+            heads.stroke(.white, style: StrokeStyle(lineWidth: 5, lineJoin: .round))
+            arc.stroke(Theme.cyan, style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
             heads.fill(Theme.cyan)
-            dot.fill(.white); dot.stroke(Theme.cyan, lineWidth: 1.5)
+            heads.stroke(Theme.cyan, style: StrokeStyle(lineWidth: 1.5, lineJoin: .round))
+            dot.fill(Theme.cyan); dot.stroke(.white, lineWidth: 2)
         }.shadow(color: .black.opacity(0.4), radius: 1.5).offset(shift)
     }
 }
