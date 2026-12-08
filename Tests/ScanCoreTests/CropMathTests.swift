@@ -1,0 +1,35 @@
+import XCTest
+@testable import ScanCore
+
+final class CropMathTests: XCTestCase {
+    func testFreeRectFromAnyDirection() {
+        let r = CropMath.rect(anchor: CGPoint(x: 0.6, y: 0.7), to: CGPoint(x: 0.2, y: 0.1), ratio: nil, imageAspect: 1.5)
+        XCTAssertEqual(r.minX, 0.2, accuracy: 1e-9); XCTAssertEqual(r.minY, 0.1, accuracy: 1e-9)
+        XCTAssertEqual(r.width, 0.4, accuracy: 1e-9); XCTAssertEqual(r.height, 0.6, accuracy: 1e-9)
+    }
+
+    func testRatioHoldsInPixels() {
+        // 3000x2000 image (aspect 1.5), 16:9 crop
+        let r = CropMath.rect(anchor: CGPoint(x: 0.1, y: 0.1), to: CGPoint(x: 0.7, y: 0.5), ratio: 16.0 / 9, imageAspect: 1.5)
+        XCTAssertEqual(r.width * 3000 / (r.height * 2000), 16.0 / 9, accuracy: 1e-6)
+        XCTAssertEqual(r.minX, 0.1, accuracy: 1e-9); XCTAssertEqual(r.minY, 0.1, accuracy: 1e-9)
+    }
+
+    func testRatioStaysInsideImage() {
+        let r = CropMath.rect(anchor: CGPoint(x: 0.9, y: 0.9), to: CGPoint(x: -1, y: -1), ratio: 1, imageAspect: 0.5)
+        XCTAssertGreaterThanOrEqual(r.minX, -1e-9); XCTAssertGreaterThanOrEqual(r.minY, -1e-9)
+        XCTAssertLessThanOrEqual(r.maxX, 1 + 1e-9); XCTAssertLessThanOrEqual(r.maxY, 1 + 1e-9)
+        XCTAssertEqual(r.width * 1000 / (r.height * 2000), 1, accuracy: 1e-6)
+    }
+
+    func testRefitKeepsCentreAndRatio() {
+        let r = CropMath.refit(CGRect(x: 0.1, y: 0.1, width: 0.8, height: 0.8), ratio: 16.0 / 9, imageAspect: 1)
+        XCTAssertEqual(r.width / r.height, 16.0 / 9, accuracy: 1e-6)
+        XCTAssertEqual(r.midX, 0.5, accuracy: 1e-9); XCTAssertEqual(r.midY, 0.5, accuracy: 1e-9)
+    }
+
+    func testMoveClamps() {
+        let r = CropMath.move(CGRect(x: 0.5, y: 0.5, width: 0.4, height: 0.4), by: CGSize(width: 1, height: -1))
+        XCTAssertEqual(r.maxX, 1, accuracy: 1e-9); XCTAssertEqual(r.minY, 0, accuracy: 1e-9)
+    }
+}

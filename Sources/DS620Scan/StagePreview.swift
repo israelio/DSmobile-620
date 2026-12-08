@@ -4,7 +4,10 @@ import SwiftUI
 
 /// Large preview of the newest page. Buttons, scroll wheel and pinch zoom; drag to pan when zoomed.
 struct StagePreview: View {
+    @Environment(AppModel.self) private var model
     let page: Page
+    @State private var cropping = false
+    @State private var crop = CropState()
     @State private var image: NSImage?
     @State private var zoom = 1.0
     @State private var pan = CGSize.zero
@@ -29,6 +32,7 @@ struct StagePreview: View {
             .clipped()
             .contentShape(Rectangle())
             .gesture(DragGesture().onChanged { v in
+                if cropping { return }
                 pan = CGSize(width: dragStart.width + v.translation.width, height: dragStart.height + v.translation.height)
             }.onEnded { _ in pan = clamped(pan, fit: fit, in: g.size); dragStart = pan })
             .gesture(MagnifyGesture().onChanged { v in
@@ -37,7 +41,16 @@ struct StagePreview: View {
             }.onEnded { _ in pinchStart = nil })
             .onTapGesture(count: 2) { reset() }
             .background(ScrollZoom { dy in setZoom(zoom * exp(dy * 0.05)) })
+            .overlay { if cropping { CropOverlay(state: $crop, aspect: fit.width / fit.height) } }
             .overlay(alignment: .topTrailing) { controls }
+            .overlay(alignment: .bottom) {
+                if cropping {
+                    CropControls(state: $crop, aspect: fit.width / fit.height, apply: {
+                        model.batch.crop(id: page.id, to: crop.rect); cropping = false
+                    }, cancel: { cropping = false })
+                    .padding(8).background(.black.opacity(0.7), in: Capsule()).padding(10)
+                }
+            }
         }
         // Fit view needs ~2x the point size for retina; zoomed view uses the full scan.
         .task(id: Key(id: page.id, zoomed: zoom > 1, rotation: page.rotation, settings: page.settings)) {
@@ -46,13 +59,16 @@ struct StagePreview: View {
             let p = page, side: Double = zoom > 1 ? 12000 : 2600
             image = await Task.detached { Thumb.thumbnail(p, maxSide: side) }.value
         }
-        .onChange(of: page.id) { reset() }
+        .onChange(of: page.id) { reset(); cropping = false }
     }
 
     private struct Key: Equatable { let id: UUID; let zoomed: Bool; let rotation: Int; let settings: ScanSettings }
 
     private var controls: some View {
         HStack(spacing: 4) {
+            if canCrop && !cropping {
+                Button { reset(); crop.reset(aspect: fitAspect); cropping = true } label: { Image(systemName: "crop") }.help("Crop")
+            }
             Button { setZoom(zoom / 1.5) } label: { Image(systemName: "minus.magnifyingglass") }.disabled(zoom <= Self.range.lowerBound)
             Button { reset() } label: { Text("\(Int(zoom * 100))%").frame(minWidth: 38) }.help("Reset zoom")
             Button { setZoom(zoom * 1.5) } label: { Image(systemName: "plus.magnifyingglass") }.disabled(zoom >= Self.range.upperBound)
@@ -62,7 +78,16 @@ struct StagePreview: View {
         .background(.black.opacity(0.55), in: Capsule()).padding(8)
     }
 
+    /// Only pages already in the batch can be cropped (not the pending ID-card front).
+    private var canCrop: Bool { model.batch.pages.contains { $0.id == page.id } }
+
+    private var fitAspect: CGFloat {
+        let r = CGFloat(page.raw.width) / CGFloat(page.raw.height)
+        return ImagePipeline.totalRotation(page) % 180 != 0 ? 1 / r : r
+    }
+
     private func setZoom(_ z: Double) {
+        if cropping { return }                                // crop works on the fitted image
         zoom = min(max(z, Self.range.lowerBound), Self.range.upperBound)
         if zoom == 1 { pan = .zero; dragStart = .zero }
     }
