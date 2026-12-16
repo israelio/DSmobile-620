@@ -1,7 +1,9 @@
-# DS620 Scan
+# DS620 Scan: Brother DS-620 / DSmobile 620 driver and scanning app for Mac
 
-A native macOS (Apple silicon) scanning app for the **Brother DSmobile 620** (USB `04f9:60e0`).
-It replaces Brother's Intel-only capture software with a SwiftUI app: scan, tidy, reorder and export, all in one window.
+A native macOS (Apple silicon) driver and scanning app for the **Brother DS-620 / DSmobile 620** portable document scanner (USB `04f9:60e0`).
+It works on M1, M2, M3 and M4 Macs on current macOS, replaces Brother's Intel-only capture software and needs no Rosetta: scan, tidy, reorder and export, all in one window.
+
+**Is your Brother DS-620 not detected on a new Mac, or Brother's software stopped working?** This project is for you: it installs a native driver and scans without any Brother software.
 
 ## Download
 
