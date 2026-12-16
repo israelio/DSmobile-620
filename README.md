@@ -5,8 +5,8 @@ It replaces Brother's Intel-only capture software with a SwiftUI app: scan, tidy
 
 ## Download
 
-**[Download DS620 Scan (DMG)](https://github.com/israelio/DSmobile-620/releases/download/build-100/DS620-Scan.dmg)**
-(app and driver in one package, signed and notarized, Apple silicon, macOS 14+).
+<a href="https://github.com/israelio/DSmobile-620/releases/download/build-100/DS620-Scan.dmg"><img src="images/download.svg" alt="Download DS620 Scan for macOS" width="400"></a>
+
 All versions: [Releases](https://github.com/israelio/DSmobile-620/releases).
 
 1. Open the DMG and drag **DS620 Scan** to Applications.
