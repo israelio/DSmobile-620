@@ -14,4 +14,10 @@ ln -s /Applications "$STAGE/Applications"
 cp scripts/dmg-readme.txt "$STAGE/Read Me First.txt"
 hdiutil create -quiet -volname "DS620 Scan" -srcfolder "$STAGE" -ov -format UDZO build/DS620-Scan.dmg
 rm -rf "$STAGE"
+if [ -n "$RELEASE" ]; then
+  # NOTARY_PROFILE: notarytool keychain profile (xcrun notarytool store-credentials)
+  codesign --force --timestamp --sign "${SIGN_ID:-Developer ID Application: ohad israeli (7ZGBG87BM3)}" build/DS620-Scan.dmg
+  xcrun notarytool submit build/DS620-Scan.dmg --keychain-profile "${NOTARY_PROFILE:-notary}" --wait
+  xcrun stapler staple build/DS620-Scan.dmg
+fi
 echo "Built build/DS620-Scan.dmg"

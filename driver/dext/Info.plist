@@ -11,7 +11,9 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>DS620Driver</string>
+	<string>Brother DS-620 Scanner Driver</string>
+	<key>CFBundleDisplayName</key>
+	<string>Brother DS-620 Scanner Driver</string>
 	<key>CFBundlePackageType</key>
 	<string>DEXT</string>
 	<key>CFBundleShortVersionString</key>

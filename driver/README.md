@@ -18,7 +18,7 @@ The DS-620 uses USB mass storage as a pipe and the Avision SCSI scanner command 
 
 ## Build
 
-You need full Xcode and [just](https://github.com/casey/just). Loading the extension on a Mac also needs a paid Apple Developer Program membership. The app target is macOS 26.6. The extension target is DriverKit 25.6.
+You need full Xcode and [just](https://github.com/casey/just). Loading the extension on a Mac also needs a paid Apple Developer Program membership. The app target is macOS 14. The extension target is DriverKit 23.
 
 ```sh
 just build protocol

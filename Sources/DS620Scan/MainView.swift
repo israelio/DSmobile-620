@@ -7,6 +7,7 @@ struct MainView: View {
     @State private var showSettings = false
     @State private var showFinish = false
     @State private var showOpen = false
+    @State private var showSetup = false
     @State private var editing: UUID?
     @State private var search = ""
 
@@ -35,6 +36,14 @@ struct MainView: View {
         .preferredColorScheme(.dark)
         .task {
             model.startStatusPolling()
+            if !Demo.active, model.canInstallDriver {
+                // First run: if the scanner is still offline after the first polls, walk the user through the driver setup.
+                try? await Task.sleep(for: .seconds(3))
+                if !model.deviceOnline, !UserDefaults.standard.bool(forKey: SetupGuide.seenKey) {
+                    UserDefaults.standard.set(true, forKey: SetupGuide.seenKey)
+                    showSetup = true
+                }
+            }
             guard Demo.active else { return }
             await Demo.seed(model)
             try? await Task.sleep(for: .seconds(1))
@@ -45,6 +54,7 @@ struct MainView: View {
             default: break
             }
         }
+        .sheet(isPresented: $showSetup) { SetupGuide().environment(model) }
         .sheet(isPresented: $showFinish) { FinishSheet().environment(model) }
         .sheet(item: $editing.asIdentifiable) { EditorSheet(startID: $0.id).environment(model) }
         .fileImporter(isPresented: $showOpen, allowedContentTypes: [.pdf], allowsMultipleSelection: true) { r in
@@ -79,8 +89,8 @@ struct MainView: View {
             ProfilePills()
             Spacer()
             if !model.deviceOnline && model.canInstallDriver {
-                Button { Task { await model.installDriver() } } label: { Label("Install driver", systemImage: "arrow.down.circle") }
-                    .buttonStyle(GlassButton()).help("Install the scanner driver (macOS may ask you to approve it in System Settings)")
+                Button { showSetup = true } label: { Label("Install driver", systemImage: "arrow.down.circle") }
+                    .buttonStyle(GlassButton()).help("Set up the scanner driver (macOS asks you to approve it in System Settings)")
             }
             Button { showAbout() } label: { Label("About", systemImage: "info.circle") }
                 .buttonStyle(GlassButton()).help("About DS620 Scan")
