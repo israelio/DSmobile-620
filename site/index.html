@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brother DS-620 / DSmobile 620 driver for Mac (Apple silicon) | DS620 Scan</title>
+<meta name="description" content="Free open-source driver and scanning app for the Brother DS-620 / DSmobile 620 on Apple silicon Macs. Native DriverKit driver, no Rosetta, no Brother software. Scan to PDF, OCR, JPEG, PNG and TIFF.">
+<link rel="canonical" href="https://israelio.github.io/DSmobile-620/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="DS620 Scan: Brother DS-620 driver and scanning app for Mac">
+<meta property="og:description" content="Open-source native driver and app for the Brother DS-620 / DSmobile 620 on Apple silicon Macs.">
+<meta property="og:url" content="https://israelio.github.io/DSmobile-620/">
+<meta property="og:image" content="https://israelio.github.io/DSmobile-620/images/main.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"DS620 Scan","alternateName":"Brother DS-620 driver for Mac",
+"applicationCategory":"UtilitiesApplication","operatingSystem":"macOS 14 or later (Apple silicon)",
+"description":"Open-source native driver and scanning app for the Brother DS-620 / DSmobile 620 scanner on Apple silicon Macs.",
+"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},
+"downloadUrl":"https://github.com/israelio/DSmobile-620/releases/latest/download/DS620-Scan.dmg",
+"codeRepository":"https://github.com/israelio/DSmobile-620","license":"https://opensource.org/licenses/MIT"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
+{"@type":"Question","name":"Does the Brother DS-620 work on Apple silicon Macs?","acceptedAnswer":{"@type":"Answer","text":"Brother's own software is Intel-only. DS620 Scan installs a native DriverKit driver so the DS-620 / DSmobile 620 works on M1 and newer Macs without Rosetta or Brother software."}},
+{"@type":"Question","name":"Is it free?","acceptedAnswer":{"@type":"Answer","text":"Yes. It is open source under the MIT license."}},
+{"@type":"Question","name":"Which macOS versions are supported?","acceptedAnswer":{"@type":"Answer","text":"macOS 14 and later on Apple silicon."}},
+{"@type":"Question","name":"How do I uninstall the driver?","acceptedAnswer":{"@type":"Answer","text":"Open System Settings, General, Login Items and Extensions, Driver Extensions, remove Brother DS-620 Scanner Driver, restart, then delete the app."}}]}
+</script>
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;color:#e8e8f0;background:radial-gradient(1200px 600px at 20% -10%,#2a2060 0,transparent 60%),#0b0b14}
+main{max-width:980px;margin:0 auto;padding:48px 24px 80px}
+h1{font-size:clamp(28px,5vw,44px);line-height:1.15;margin:0 0 12px}
+h2{margin:56px 0 12px;font-size:26px}
+p,li{color:#c9c9d6}
+a{color:#8ab4ff}
+.lead{font-size:19px;max-width:720px}
+.btn{display:inline-block;margin:20px 12px 8px 0;padding:14px 26px;border-radius:16px;color:#fff;text-decoration:none;font-weight:700;background:linear-gradient(135deg,#7c6cff,#3fb6ff)}
+.btn.alt{background:#1c1c2c;border:1px solid #33334a}
+.small{font-size:14px;color:#9a9ab0}
+img{max-width:100%;border-radius:14px;border:1px solid #2a2a40}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px}
+figure{margin:0}figcaption{font-size:14px;color:#9a9ab0;margin-top:6px}
+details{background:#13131f;border:1px solid #26263a;border-radius:12px;padding:12px 16px;margin:10px 0}
+summary{cursor:pointer;font-weight:600}
+code{background:#1a1a2a;padding:2px 6px;border-radius:6px}
+footer{margin-top:64px;font-size:14px;color:#9a9ab0}
+</style>
+</head>
+<body>
+<main>
+<h1>Brother DS-620 / DSmobile 620 driver and scanning app for Mac</h1>
+<p class="lead">DS620 Scan is a free, open-source native driver and scanning app for the <strong>Brother DS-620 / DSmobile 620</strong> portable document scanner on <strong>Apple silicon</strong> Macs (M1 and newer). No Rosetta, no Brother software.</p>
+<a class="btn" href="https://github.com/israelio/DSmobile-620/releases/latest/download/DS620-Scan.dmg">Download for macOS (DMG)</a>
+<a class="btn alt" href="https://github.com/israelio/DSmobile-620">View on GitHub</a>
+<p class="small">App and driver in one package. Signed and notarized by Apple. macOS 14 or later.</p>
+
+<p><img src="images/main.png" alt="DS620 Scan main window with a scanned page and the batch grid" width="980"></p>
+
+<h2>Why this exists</h2>
+<p>Brother only ships an Intel TWAIN driver for the DS-620, and its Mac software stops working on recent macOS. If your DS-620 is not detected on a new Mac, this project installs a native DriverKit driver and scans without any Brother software.</p>
+
+<h2>Features</h2>
+<ul>
+<li>Scan profiles: document, ID card, business card, receipt, photo, custom frame and long page</li>
+<li>Resolution 72 to 600 dpi, A4, Letter, Legal, A5, A6, B5 and custom sizes</li>
+<li>Live scan preview, auto-crop, deskew, skip blank pages and manual crop</li>
+<li>ID cards: front and back on one sheet, real size on A4 or Letter</li>
+<li>Manual duplex, page grid with reorder, import and edit PDFs</li>
+<li>Export to PDF, searchable PDF (OCR), JPEG, PNG or TIFF, with splitting at barcode separator pages</li>
+</ul>
+
+<div class="grid">
+<figure><img src="images/crop.png" alt="Crop and straighten a scanned page" loading="lazy"><figcaption>Crop and straighten</figcaption></figure>
+<figure><img src="images/editor.png" alt="Page editor" loading="lazy"><figcaption>Page editor</figcaption></figure>
+<figure><img src="images/finish.png" alt="Export sheet for PDF, OCR, JPEG, PNG and TIFF" loading="lazy"><figcaption>Export to PDF, OCR, JPEG, PNG, TIFF</figcaption></figure>
+<figure><img src="images/adjust.png" alt="Scan settings popover" loading="lazy"><figcaption>Scan settings</figcaption></figure>
+</div>
+
+<h2>Install</h2>
+<ol>
+<li>Open the DMG and drag <strong>DS620 Scan</strong> to Applications.</li>
+<li>Open it. The setup guide installs the driver.</li>
+<li>Approve it in System Settings &gt; General &gt; Login Items &amp; Extensions &gt; Driver Extensions: switch on <em>Brother DS-620 Scanner Driver</em>.</li>
+<li>Unplug and replug the scanner, then scan.</li>
+</ol>
+
+<h2>FAQ</h2>
+<details><summary>Does the Brother DS-620 work on Apple silicon Macs?</summary><p>Brother's own software is Intel-only. DS620 Scan installs a native DriverKit driver, so the DS-620 / DSmobile 620 works on M1 and newer Macs without Rosetta or Brother software.</p></details>
+<details><summary>Is it free?</summary><p>Yes, it is open source under the MIT license.</p></details>
+<details><summary>Which macOS versions are supported?</summary><p>macOS 14 and later, Apple silicon only.</p></details>
+<details><summary>How do I uninstall the driver?</summary><p>Remove <em>Brother DS-620 Scanner Driver</em> under System Settings &gt; General &gt; Login Items &amp; Extensions &gt; Driver Extensions, restart, then delete the app.</p></details>
+
+<footer>
+<p>The native driver builds on the original DS-620 DriverKit driver by Patrick Sean Farry (<a href="https://github.com/paddypawprints/DSmobile620">DSmobile620</a>, MIT). Source and issues: <a href="https://github.com/israelio/DSmobile-620">github.com/israelio/DSmobile-620</a>.</p>
+<p>Not affiliated with Brother. "Brother" and "DSmobile" are trademarks of their owners.</p>
+</footer>
+</main>
+</body>
+</html>
