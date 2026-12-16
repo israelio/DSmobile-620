@@ -32,7 +32,7 @@ struct DS620ScanApp: App {
 @MainActor func showAbout() {
     if let p = AboutPanel.shared { p.makeKeyAndOrderFront(nil); return }
     let host = NSHostingView(rootView: AboutView(close: { AboutPanel.shared?.close() }))
-    let size = NSSize(width: 360, height: 400)
+    let size = NSSize(width: 360, height: 420)
     let panel = AboutPanel(contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless], backing: .buffered, defer: false)
     panel.contentView = host
     panel.isOpaque = false
@@ -84,12 +84,14 @@ struct AboutView: View {
             Text("Scanner app and driver for the Brother DS-620 on Apple silicon Macs. No Brother software or Rosetta needed.")
                 .font(.callout).multilineTextAlignment(.center).foregroundStyle(.secondary)
                 .padding(.horizontal, 28)
+            Link("github.com/israelio/DSmobile-620", destination: URL(string: "https://github.com/israelio/DSmobile-620")!)
+                .font(.callout)
             Spacer(minLength: 0)
             Text("Copyright © 2026 Ohad Israeli").font(.caption).foregroundStyle(.tertiary)
             Button("OK", action: close).keyboardShortcut(.defaultAction).controlSize(.large)
         }
         .padding(.vertical, 28)
-        .frame(width: 360, height: 400)
+        .frame(width: 360, height: 420)
         .background(
             RoundedRectangle(cornerRadius: 22, style: .continuous).fill(.regularMaterial)
                 .overlay(LinearGradient(colors: [.accentColor.opacity(0.18), .clear], startPoint: .top, endPoint: .center)
