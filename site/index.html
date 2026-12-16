@@ -54,6 +54,8 @@ nav .btn{font-size:13px;padding:.45em 1.1em;color:#fff}
 .hero .sub{font-size:clamp(19px,2vw,26px);color:var(--mut);max-width:30em;margin:20px auto 30px;line-height:1.35}
 .hero .acts{display:flex;gap:28px;justify-content:center;align-items:center;flex-wrap:wrap}
 .hero .note{font-size:14px;color:var(--mut);margin-top:18px}
+.devw{width:min(640px,100%);aspect-ratio:2.3;overflow:hidden;margin:36px auto 0}
+.devw img{display:block;width:100%;height:auto;margin-top:-36%}
 .shot{display:block;margin:56px auto 0;max-width:min(980px,100%);height:auto;filter:drop-shadow(0 30px 50px rgba(0,0,0,.28))}
 .hero .shot{margin-bottom:-120px;position:relative}
 
@@ -137,6 +139,7 @@ footer a:hover{color:var(--ink);text-decoration:underline}
   <p class="sub rv" style="--d:.08s">A free, open-source driver and scanning app for the DS-620 and DSmobile 620. No Rosetta. No Brother software.</p>
   <div class="acts rv" style="--d:.16s"><a class="btn" href="https://github.com/israelio/DSmobile-620/releases/latest/download/DS620-Scan.dmg">Download for Mac</a><a class="more" href="https://github.com/israelio/DSmobile-620">View on GitHub ›</a></div>
   <p class="note rv" style="--d:.2s">Free · Open source · macOS 14 or later · M1 and newer</p>
+  <div class="devw rv" style="--d:.22s"><img src="images/scanner/DS620_main.png" width="960" height="960" alt="Brother DSmobile DS-620 portable sheet-fed scanner"></div>
   <img class="shot rv" style="--d:.25s" src="images/main.png" width="1284" height="1266" alt="DS620 Scan on a Mac: a scanned page with the batch of pages beside it">
 </section>
 
@@ -196,6 +199,7 @@ footer a:hover{color:var(--ink);text-decoration:underline}
 
 <section class="band" id="setup">
   <div class="sec-h rv"><h2>Up and running in three steps.</h2></div>
+  <div class="devw rv" style="margin:0 auto 56px"><img src="images/scanner/DS620_main.png" width="960" height="960" alt="Brother DS-620 scanner, front view" loading="lazy"></div>
   <div class="steps">
     <div class="rv"><h3>Install</h3><p>Open the DMG and drag DS620 Scan to Applications.</p></div>
     <div class="rv" style="--d:.08s"><h3>Approve the driver</h3><p>Open the app. The setup guide installs the driver; approve it in System Settings, Login Items &amp; Extensions, Driver Extensions.</p></div>
