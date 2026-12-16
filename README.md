@@ -3,6 +3,16 @@
 A native macOS (Apple silicon) scanning app for the **Brother DSmobile 620** (USB `04f9:60e0`).
 It replaces Brother's Intel-only capture software with a SwiftUI app: scan, tidy, reorder and export, all in one window.
 
+## Download
+
+**[Download DS620 Scan (DMG)](https://github.com/israelio/DSmobile-620/releases/download/build-100/DS620-Scan.dmg)**
+(app and driver in one package, signed and notarized, Apple silicon, macOS 14+).
+All versions: [Releases](https://github.com/israelio/DSmobile-620/releases).
+
+1. Open the DMG and drag **DS620 Scan** to Applications.
+2. Open it. The setup guide installs the driver; approve it in System Settings > Login Items & Extensions > Driver Extensions.
+3. Unplug and replug the scanner, then scan.
+
 ![DS620 Scan](images/main.png)
 
 | Crop and straighten | Page editor |
