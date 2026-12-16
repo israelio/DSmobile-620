@@ -80,6 +80,15 @@ Native driver scans end to end on Apple silicon Macs. Untested on hardware: cust
 business card, multi-sheet feeds and auto-scan. Public distribution is waiting on Apple's DriverKit
 distribution entitlement and notarization.
 
+## Acknowledgements
+
+The native driver is built on the original DS-620 DriverKit driver by **Patrick Sean Farry**
+([@paddypawprints](https://github.com/paddypawprints), [DSmobile620](https://github.com/paddypawprints/DSmobile620)),
+published under the MIT license. His work provided the DriverKit extension that claims the scanner's USB interface,
+the user-space SCSI protocol library and the driver app. It lives in `driver/`, with his copyright and license in
+[`driver/LICENSE`](driver/LICENSE). This project adds the scan sequence, the 0xC5 tunnelled commands, the helper mode,
+signing and notarization, and the DS620 Scan app on top of it. Thank you, Patrick.
+
 Not affiliated with Brother. "Brother" and "DSmobile" are trademarks of their owners.
 
 ## License
